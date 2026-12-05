@@ -1,6 +1,6 @@
 import { TILES_PER_CHUNK_SIDE } from "../config";
 import type { TileChunk } from "../tiles/chunk";
-import { TILE_COUNT } from "../tiles/palette";
+import { GROUND_TILE_COUNT } from "../tiles/palette";
 
 /**
  * Генерация случайных карт.
@@ -10,8 +10,8 @@ import { TILE_COUNT } from "../tiles/palette";
  * Это позволяет перегенерировать любой чанк независимо от остальных
  * (порядок обхода сетки не важен).
  *
- * Алгоритм максимально простой: чистый случайный тип тайла на каждую
- * позицию. Сглаживание/биомы — бэклог на потом.
+ * Алгоритм максимально простой: чистый случайный вариант земли (ID 0..12)
+ * на каждую позицию. Сглаживание/биомы/вода — бэклог на потом.
  *
  * Модуль не зависит от Babylon и от Node — только чистые вычисления.
  */
@@ -62,7 +62,7 @@ export function generateChunk(worldSeed: number, row: number, col: number): Tile
   const count = TILES_PER_CHUNK_SIDE * TILES_PER_CHUNK_SIDE;
   const tiles = new Uint8Array(count);
   for (let i = 0; i < count; i++) {
-    tiles[i] = Math.floor(rng() * TILE_COUNT);
+    tiles[i] = Math.floor(rng() * GROUND_TILE_COUNT);
   }
   return { width: TILES_PER_CHUNK_SIDE, height: TILES_PER_CHUNK_SIDE, tiles };
 }

@@ -1,6 +1,6 @@
 import { TILES_PER_CHUNK_SIDE } from "../config";
 import { tileChunkFromTiles } from "../tiles/chunk";
-import { TILE_COUNT } from "../tiles/palette";
+import { GROUND_TILE_COUNT } from "../tiles/palette";
 import { describe, expect, it } from "vitest";
 import { chunkSeed, generateChunk, mulberry32 } from "./generate";
 
@@ -66,21 +66,21 @@ describe("generateChunk", () => {
     for (let i = 0; i < chunk.tiles.length; i++) {
       const id = chunk.tiles[i];
       expect(id).toBeGreaterThanOrEqual(0);
-      expect(id).toBeLessThan(TILE_COUNT);
+      expect(id).toBeLessThan(GROUND_TILE_COUNT);
     }
   });
 
   it("распределение тайлов примерно равномерное", () => {
     const chunk = generateChunk(2026, 9, 9);
-    const counts = new Array<number>(TILE_COUNT).fill(0);
+    const counts = new Array<number>(GROUND_TILE_COUNT).fill(0);
     for (const id of chunk.tiles) {
       counts[id]++;
     }
-    // Ожидание: 2000 на тип, σ = 40. Диапазон ±12.5σ — флейкать не может,
-    // но сломанный ГСЧ (константа, перекос) поймает.
-    for (let id = 0; id < TILE_COUNT; id++) {
-      expect(counts[id]).toBeGreaterThan(1500);
-      expect(counts[id]).toBeLessThan(2500);
+    // Ожидание: ~770 на вариант (10000/13), σ ≈ 27. Диапазон 550–1000 —
+    // флейкать не может, но сломанный ГСЧ (константа, перекос) поймает.
+    for (let id = 0; id < GROUND_TILE_COUNT; id++) {
+      expect(counts[id]).toBeGreaterThan(550);
+      expect(counts[id]).toBeLessThan(1000);
     }
   });
 

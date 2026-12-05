@@ -6,7 +6,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
 import { CHUNK_SIZE, TILE_SIZE, TILES_PER_CHUNK_SIDE } from "../config";
 import type { TileChunk } from "../tiles/chunk";
-import { TILESET_URL, tileVariantAt, tilesetCell, tilesetCellRect } from "../tiles/tileset";
+import { TILESET_URL, tilesetCell, tilesetCellRect } from "../tiles/tileset";
 
 export const CHUNK_MESH_PREFIX = "chunk_";
 
@@ -105,7 +105,7 @@ export function buildChunkMesh(
     for (let tileCol = 0; tileCol < width; tileCol++) {
       const typeId = chunk.tiles[tileRow * width + tileCol];
       const tint = tileTint(tileRow, tileCol);
-      const rect = tilesetCellRect(tilesetCell(typeId, tileVariantAt(tileRow, tileCol)));
+      const rect = tilesetCellRect(tilesetCell(typeId));
       const x0 = originX + tileCol * TILE_SIZE;
       const x1 = x0 + TILE_SIZE;
       const z0 = originZ + tileRow * TILE_SIZE;

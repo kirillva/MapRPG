@@ -1,9 +1,12 @@
 /**
  * Раскладка атласа тайлов public/tileset.png.
  *
- * Атлас: горизонтальная полоса ячеек TILE_SIZE×TILE_SIZE (32×32 px),
- * ячейка типа = его ID в палитре; последние ячейки зарезервированы
- * под варианты текстур (будущая веха).
+ * Атлас: 8 колонок × 2 строки ячеек TILE_SIZE×TILE_SIZE (32×32 px),
+ * ячейка тайла = его ID в палитре (cell = id):
+ * - cell 0..12  — поверхность земли (SVG-варианты, scripts/make-svg-tiles.ts);
+ * - cell 13..15 — пустые резервы;
+ * - legacy-типы 16..18 (вода/песок/камень) зарезервированы в палитре,
+ *   но ячеек ещё нет: вернутся со слоями как SVG.
  */
 
 export const TILESET_URL = "tileset.png";
@@ -14,29 +17,15 @@ export const TILESET_TILE_SIZE = 32;
 /** Ячеек в строке атласа. */
 export const TILESET_COLS = 8;
 
-/** Строок в атласе: по одной на вариант текстур. */
+/** Строк в атласе: земля (0..12) занимает обе строки. */
 export const TILESET_ROWS = 2;
 
-/** Количество вариантов текстур на тип (строки атласа). */
-export const TILESET_VARIANTS = TILESET_ROWS;
-
 /**
- * Ячейка атласа для типа и варианта: строка = вариант, колонка = ID типа.
- * Зарезервированные колонки (после TILE_COUNT) — под будущие варианты/объекты.
+ * Ячейка атласа для типа тайла: cell = ID типа (см. раскладку выше).
+ * Функция оставлена как точка документирования соответствия.
  */
-export function tilesetCell(typeId: number, variant: number): number {
-  return variant * TILESET_COLS + typeId;
-}
-
-/**
- * Детерминированный вариант текстуры для тайла: хеш координат тайла.
- * Соседние одинаковые тайлы получают разные варианты — повторения
- * текстур на карте не видно.
- */
-export function tileVariantAt(row: number, col: number): number {
-  let h = (Math.imul(row + 1, 73856093) ^ Math.imul(col + 1, 19349663)) >>> 0;
-  h = Math.imul(h ^ (h >>> 15), 0x2545f491) >>> 0;
-  return (h >>> 0) % TILESET_VARIANTS;
+export function tilesetCell(typeId: number): number {
+  return typeId;
 }
 
 /** UV-прямоугольник ячейки атласа. */

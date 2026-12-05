@@ -1,7 +1,7 @@
 import { TILES_PER_CHUNK_SIDE } from "../config";
 import { describe, expect, it } from "vitest";
 import { getTile, tileChunkFromTiles } from "./chunk";
-import { TILE_COUNT } from "./palette";
+import { GROUND_TILE_COUNT } from "./palette";
 
 function tiles(fill = 0): Uint8Array {
   return new Uint8Array(TILES_PER_CHUNK_SIDE * TILES_PER_CHUNK_SIDE).fill(fill);
@@ -24,7 +24,7 @@ describe("tileChunkFromTiles", () => {
 
   it("отклоняет недопустимые ID", () => {
     const data = tiles();
-    data[123] = TILE_COUNT;
+    data[123] = 13; // резервный ID вне палитры
     expect(() => tileChunkFromTiles(data)).toThrow(RangeError);
     const data2 = tiles();
     data2[0] = 255;
@@ -46,12 +46,12 @@ describe("getTile — границы", () => {
     const data = new Uint8Array(TILES_PER_CHUNK_SIDE * TILES_PER_CHUNK_SIDE);
     for (let row = 0; row < TILES_PER_CHUNK_SIDE; row++) {
       for (let col = 0; col < TILES_PER_CHUNK_SIDE; col++) {
-        data[row * TILES_PER_CHUNK_SIDE + col] = (row * 3 + col) % TILE_COUNT;
+        data[row * TILES_PER_CHUNK_SIDE + col] = (row * 3 + col) % GROUND_TILE_COUNT;
       }
     }
     const chunk = tileChunkFromTiles(data);
     expect(getTile(chunk, 0, 0)).toBe(0);
-    expect(getTile(chunk, 5, 2)).toBe((2 * 3 + 5) % TILE_COUNT);
-    expect(getTile(chunk, 99, 99)).toBe((99 * 3 + 99) % TILE_COUNT);
+    expect(getTile(chunk, 5, 2)).toBe((2 * 3 + 5) % GROUND_TILE_COUNT);
+    expect(getTile(chunk, 99, 99)).toBe((99 * 3 + 99) % GROUND_TILE_COUNT);
   });
 });

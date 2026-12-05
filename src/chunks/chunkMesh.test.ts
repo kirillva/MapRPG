@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { TILES_PER_CHUNK_SIDE } from "../config";
 import { createTestEngine } from "../testUtils";
 import type { TileChunk } from "../tiles/chunk";
-import { TILESET_VARIANTS, tileVariantAt, tilesetCell, tilesetCellRect } from "../tiles/tileset";
+import { tilesetCell, tilesetCellRect } from "../tiles/tileset";
 import { buildChunkMesh, chunkMeshName, createChunkMaterial } from "./chunkMesh";
 
 function chunkWith(fill: (tileRow: number, tileCol: number) => number): TileChunk {
@@ -146,13 +146,13 @@ describe("buildChunkMesh", () => {
     });
   });
 
-  it("даёт тайлам UV ячейки атласа с вариантом по хешу координат", () => {
+  it("даёт тайлам UV ячейки атласа (cell = ID типа)", () => {
     const expected = (typeId: number): number[] => {
-      const rect = tilesetCellRect(tilesetCell(typeId, tileVariantAt(0, 0)));
+      const rect = tilesetCellRect(tilesetCell(typeId));
       return [rect.u0, rect.v0, rect.u1, rect.v0, rect.u1, rect.v1, rect.u0, rect.v1];
     };
 
-    // все тайлы — grass (тип 0)
+    // все тайлы — ground-0 (тип 0)
     withMesh(chunkWith(() => 0), 0, 0, (mesh) => {
       const uvs = mesh.getVerticesData("uv")!;
       expect(uvs.length).toBe(mesh.getTotalVertices() * 2);
@@ -160,20 +160,13 @@ describe("buildChunkMesh", () => {
       expect(Array.from(uvs.slice(0, 8))).toEqual(expected(0));
     });
 
-    // все тайлы — rock (тип 4)
+    // все тайлы — ground-4 (тип 4)
     withMesh(chunkWith(() => 4), 0, 0, (mesh) => {
       const uvs = mesh.getVerticesData("uv")!;
       expect(Array.from(uvs.slice(0, 8))).toEqual(expected(4));
     });
 
-    // варианты детерминированы и лежат в диапазоне
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 8; col++) {
-        const variant = tileVariantAt(row, col);
-        expect(variant).toBeGreaterThanOrEqual(0);
-        expect(variant).toBeLessThan(TILESET_VARIANTS);
-        expect(tileVariantAt(row, col)).toBe(variant);
-      }
-    }
+    // разные типы — разные ячейки
+    expect(tilesetCell(0)).not.toBe(tilesetCell(4));
   });
 });
