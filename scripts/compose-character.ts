@@ -102,11 +102,24 @@ function interiorMask(layers: PNG[]): Uint8Array {
 }
 
 if (clip && layers.length > 0) {
-  // база видна только внутри силуэта одежды: снаружи (вылезшая рука и т.п.) — прячем
-  const interior = interiorMask(layers);
-  for (let p = 0; p < interior.length; p++) {
-    if (!interior[p] && out.data[p * 4 + 3] > 0) {
-      out.data[p * 4 + 3] = 0;
+  const fillPath = flags.get("fill");
+  if (fillPath) {
+    // правильный clip: база видна везде, где у заправки есть контент (одежда
+    // или magenta-тело под ней) и скрыта там, где заправка пуста (фон).
+    // Дырки, касающиеся края силуэта (голова, кисти), остаются видимыми.
+    const fill = read(resolve(process.cwd(), fillPath));
+    for (let p = 0; p < fill.data.length / 4; p++) {
+      if (fill.data[p * 4 + 3] === 0 && out.data[p * 4 + 3] > 0) {
+        out.data[p * 4 + 3] = 0;
+      }
+    }
+  } else {
+    // база видна только внутри силуэта одежды: снаружи (вылезшая рука и т.п.) — прячем
+    const interior = interiorMask(layers);
+    for (let p = 0; p < interior.length; p++) {
+      if (!interior[p] && out.data[p * 4 + 3] > 0) {
+        out.data[p * 4 + 3] = 0;
+      }
     }
   }
 }
