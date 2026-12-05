@@ -3,6 +3,9 @@ dist/
 screenshots/
 .playwright-mcp/
 
+# карта генерируется: npm run generate (после клонирования обязательно)
+public/map.db
+
 # системный мусор
 Thumbs.db
 .DS_Store

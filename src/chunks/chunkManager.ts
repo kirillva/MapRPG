@@ -13,6 +13,16 @@ export interface ChunkManagerOptions {
   onError?: (error: unknown, row: number, col: number) => void;
 }
 
+/** Задержки последней загруженной чанка, мс. */
+export interface ChunkLoadTimings {
+  /** fetch + parse JSON. */
+  fetchParseMs: number;
+  /** Сборка меша из данных. */
+  buildMs: number;
+  /** От постановки в очередь до появления меша в сцене (включая ожидание очереди). */
+  totalMs: number;
+}
+
 /**
  * Стриминг чанков в окне 3×3 вокруг камеры.
  *
@@ -33,9 +43,11 @@ export class ChunkManager {
   private readonly queue: string[] = [];
   private readonly queued = new Set<string>();
   private readonly inflight = new Set<string>();
+  private readonly enqueuedAt = new Map<string, number>();
   private desired = new Set<string>();
   private processing = false;
   private disposed = false;
+  private lastLoadTimings: ChunkLoadTimings | null = null;
 
   constructor(options: ChunkManagerOptions) {
     this.scene = options.scene;
@@ -52,6 +64,11 @@ export class ChunkManager {
   /** Количество чанков в очереди на загрузку. */
   get pendingCount(): number {
     return this.queue.length;
+  }
+
+  /** Задержки последней загруженной чанка (или null, если ещё ничего не загружено). */
+  get lastLoad(): ChunkLoadTimings | null {
+    return this.lastLoadTimings;
   }
 
   /** Пересчитывает окно 3×3 и запускает загрузку/выгрузку. */
@@ -87,6 +104,7 @@ export class ChunkManager {
       }
       this.queued.add(name);
       this.queue.push(name);
+      this.enqueuedAt.set(name, performance.now());
     }
 
     void this.processQueue();
@@ -97,6 +115,7 @@ export class ChunkManager {
     this.disposed = true;
     this.queue.length = 0;
     this.queued.clear();
+    this.enqueuedAt.clear();
     for (const mesh of this.meshes.values()) {
       mesh.dispose();
     }
@@ -116,15 +135,27 @@ export class ChunkManager {
         this.inflight.add(name);
         const [row, col] = parseMeshName(name);
         try {
+          const loadStart = performance.now();
           const chunk = await this.loadChunk(row, col);
+          const fetchParseMs = performance.now() - loadStart;
           if (this.disposed || !this.desired.has(name)) {
             continue; // чанк уже не нужен — не тратим память
           }
-          this.meshes.set(name, buildChunkMesh(chunk, row, col, this.scene, this.material));
+          const buildStart = performance.now();
+          const mesh = buildChunkMesh(chunk, row, col, this.scene, this.material);
+          const buildMs = performance.now() - buildStart;
+          this.meshes.set(name, mesh);
+          const enqueued = this.enqueuedAt.get(name);
+          this.lastLoadTimings = {
+            fetchParseMs,
+            buildMs,
+            totalMs: enqueued !== undefined ? performance.now() - enqueued : 0,
+          };
         } catch (error) {
           this.onError(error, row, col);
         } finally {
           this.inflight.delete(name);
+          this.enqueuedAt.delete(name);
         }
       }
     } finally {

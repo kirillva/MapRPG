@@ -1,5 +1,5 @@
 import { TILES_PER_CHUNK_SIDE } from "../config";
-import { chunkToJson, parseChunkJson } from "../tiles/chunk";
+import { tileChunkFromTiles } from "../tiles/chunk";
 import { TILE_COUNT } from "../tiles/palette";
 import { describe, expect, it } from "vitest";
 import { chunkSeed, generateChunk, mulberry32 } from "./generate";
@@ -84,12 +84,10 @@ describe("generateChunk", () => {
     }
   });
 
-  it("чанк переживает JSON round-trip в формате файла", () => {
+  it("сгенерированный чанк проходит валидацию формата", () => {
     const chunk = generateChunk(2026, 2, 7);
-    const json = JSON.parse(JSON.stringify(chunkToJson(chunk)));
-    const parsed = parseChunkJson(json);
-    expect(parsed.width).toBe(chunk.width);
-    expect(parsed.height).toBe(chunk.height);
-    expect(Array.from(parsed.tiles)).toEqual(Array.from(chunk.tiles));
+    expect(() => tileChunkFromTiles(chunk.tiles)).not.toThrow();
+    const reparsed = tileChunkFromTiles(chunk.tiles);
+    expect(Array.from(reparsed.tiles)).toEqual(Array.from(chunk.tiles));
   });
 });

@@ -3,7 +3,7 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
-import { CHUNK_SIZE, TILE_SIZE } from "../config";
+import { CHUNK_SIZE, TILE_SIZE, TILES_PER_CHUNK_SIDE } from "../config";
 import type { TileChunk } from "../tiles/chunk";
 import { TILE_TYPES } from "../tiles/palette";
 
@@ -22,6 +22,15 @@ const TILE_COLORS: readonly Color3[] = TILE_TYPES.map((type) => Color3.FromHexSt
  * z-fighting с ground, и ниже отладочной сетки (y=0.1).
  */
 const CHUNK_Y = 0.05;
+
+/**
+ * Ожидаемый объём геометрии меша чанка в байтах:
+ * вершины (position 12 + normal 12 + color 16) + индексы (4 байта).
+ * Детерминированная формула-детектор утечек: факт должен совпадать побайтово.
+ */
+export const CHUNK_GEOMETRY_BYTES =
+  TILES_PER_CHUNK_SIDE * TILES_PER_CHUNK_SIDE * 4 * (12 + 12 + 16) +
+  TILES_PER_CHUNK_SIDE * TILES_PER_CHUNK_SIDE * 6 * 4;
 
 /**
  * Один unlit-материал на все мешы чанков: цвет тайлов несут vertex colors.

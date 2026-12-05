@@ -2,29 +2,14 @@ import { TILES_PER_CHUNK_SIDE } from "../config";
 import { isTileId } from "./palette";
 
 /**
- * Формат файла чанка `public/chunks/chunk_<row>_<col>.json`:
+ * Тайлмап чанка — ядро данных, независимое от хранилища:
+ * ID тайлов row-major (tiles[row * width + col]), col ↔ ось мира X, row ↔ ось Z.
  *
- * ```json
- * {
- *   "version": 1,
- *   "width": 100,
- *   "height": 100,
- *   "tiles": [0, 3, 1, ...]
- * }
- * ```
- *
- * - `tiles` — плоский массив ID тайлов (см. palette.ts), row-major:
- *   `tiles[row * width + col]`;
- * - координаты внутри чанка: col ↔ ось мира X, row ↔ ось мира Z;
- * - чанк (col, row) сетки занимает X ∈ [col·CHUNK_SIZE, (col+1)·CHUNK_SIZE],
- *   Z ∈ [row·CHUNK_SIZE, (row+1)·CHUNK_SIZE] (см. config.ts).
- *
- * Модуль не зависит от Babylon — используется и приложением, и генератором.
+ * Хранение — SQLite (public/map.db, таблица chunks, BLOB тайлов);
+ * см. src/map/mapSchema.ts.
  */
 
-export const CHUNK_DATA_VERSION = 1;
-
-/** Разобранный и проверенный чанк. */
+/** Тайлы чанка 100×100. */
 export interface TileChunk {
   readonly width: number;
   readonly height: number;
@@ -32,81 +17,21 @@ export interface TileChunk {
   readonly tiles: Uint8Array;
 }
 
-/** Данные чанка в сериализуемом (JSON) виде. */
-export interface ChunkDataJson {
-  version: number;
-  width: number;
-  height: number;
-  tiles: number[];
-}
-
-/** Ошибка разбора/валидации данных чанка. */
-export class ChunkDataError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ChunkDataError";
-  }
-}
-
-/** Имя файла чанка сетки (row, col). */
-export function chunkFileName(row: number, col: number): string {
-  return `chunk_${row}_${col}.json`;
-}
-
-/** Сериализует чанк в JSON-представление формата файла. */
-export function chunkToJson(chunk: TileChunk): ChunkDataJson {
-  return {
-    version: CHUNK_DATA_VERSION,
-    width: chunk.width,
-    height: chunk.height,
-    tiles: Array.from(chunk.tiles),
-  };
-}
-
 /**
- * Разбирает и валидирует данные чанка из JSON.
- * Бросает ChunkDataError, если данные не соответствуют формату.
- * `fileName` добавляется в сообщения об ошибках (для логов).
+ * Собирает TileChunk из байтов БД, проверяя размер и допустимость ID.
+ * Бросает RangeError при повреждённых данных.
  */
-export function parseChunkJson(data: unknown, fileName?: string): TileChunk {
-  const where = fileName ? ` (файл ${fileName})` : "";
-
-  if (typeof data !== "object" || data === null || Array.isArray(data)) {
-    throw new ChunkDataError(`Данные чанка должны быть объектом${where}`);
+export function tileChunkFromTiles(tiles: Uint8Array): TileChunk {
+  const expected = TILES_PER_CHUNK_SIDE * TILES_PER_CHUNK_SIDE;
+  if (tiles.length !== expected) {
+    throw new RangeError(`Ожидалось ${expected} тайлов, получено ${tiles.length}`);
   }
-  const record = data as Record<string, unknown>;
-
-  if (record.version !== CHUNK_DATA_VERSION) {
-    throw new ChunkDataError(`Неподдерживаемая версия данных: ${String(record.version)}${where}`);
-  }
-
-  const size = TILES_PER_CHUNK_SIDE;
-  if (record.width !== size || record.height !== size) {
-    throw new ChunkDataError(
-      `Размер чанка должен быть ${size}×${size}, получено ${String(record.width)}×${String(record.height)}${where}`,
-    );
-  }
-
-  if (!Array.isArray(record.tiles)) {
-    throw new ChunkDataError(`Поле "tiles" должно быть массивом${where}`);
-  }
-  const expectedCount = size * size;
-  if (record.tiles.length !== expectedCount) {
-    throw new ChunkDataError(
-      `Поле "tiles" должно содержать ${expectedCount} элементов, получено ${record.tiles.length}${where}`,
-    );
-  }
-
-  const tiles = new Uint8Array(expectedCount);
-  for (let i = 0; i < expectedCount; i++) {
-    const value = record.tiles[i];
-    if (!isTileId(value)) {
-      throw new ChunkDataError(`Недопустимый ID тайла на позиции ${i}: ${String(value)}${where}`);
+  for (let i = 0; i < expected; i++) {
+    if (!isTileId(tiles[i])) {
+      throw new RangeError(`Недопустимый ID тайла на позиции ${i}: ${tiles[i]}`);
     }
-    tiles[i] = value;
   }
-
-  return { width: size, height: size, tiles };
+  return { width: TILES_PER_CHUNK_SIDE, height: TILES_PER_CHUNK_SIDE, tiles };
 }
 
 /**
