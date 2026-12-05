@@ -1,0 +1,71 @@
+/**
+ * Параметры персонажа: типы форм, палитры, случайная сборка.
+ * Чистый модуль без зависимостей — общий для скриптов и рантайма игры.
+ */
+
+export type TorsoShape = "broad" | "standard" | "narrow";
+export type HeadShape = "round" | "oval" | "square";
+export type Gender = "male" | "female";
+/** Причёска (если волосы есть). */
+export type HairStyle = "short" | "long" | "bob" | "bun";
+export type Outfit = "none" | "armor" | "robe" | "tunic" | "chainmail";
+export type View = "front" | "back" | "side";
+
+export interface CharacterParams {
+  /** Форма торса. */
+  torso: TorsoShape;
+  /** Форма головы. */
+  head: HeadShape;
+  gender: Gender;
+  /** Что надето на торс. */
+  outfit: Outfit;
+  /** Тон кожи. */
+  skin: string;
+  /** Цвет волос; null — голова без волос. */
+  hairColor: string | null;
+  /** Причёска. */
+  hairStyle: HairStyle;
+  /** Основной цвет одежды (залп торса при outfit != none). */
+  outfitColor: string;
+  /** Акцент: пояс/воротник/кольца кольчуги. */
+  accentColor: string;
+}
+
+/** Контур всех частей (контракт стиля AGENTS.md). */
+export const OUTLINE = "#1a1a1a";
+
+/** Приглушённые палитры для случайной сборки. */
+export const SKIN_TONES = ["#e8b48c", "#d9a06f", "#c08552", "#96603c", "#f2d0a4"];
+export const HAIR_TONES = ["#7a5230", "#2e2a26", "#a5793a", "#6e6e6e", "#8a4a2a", "#5f4a2a"];
+export const OUTFIT_TONES: Record<Outfit, readonly string[]> = {
+  none: [],
+  armor: ["#9aa0a6", "#848b94", "#a8a29a"],
+  robe: ["#4a5a8c", "#5d4a7c", "#3f6472", "#6a4a6a"],
+  tunic: ["#8a9a5a", "#9a7a4a", "#7a8a6a", "#a08050"],
+  chainmail: ["#8d949c", "#7b828a", "#9a9a92"],
+};
+export const ACCENT_TONES = ["#6a4a2a", "#4a4a52", "#7c8cc0", "#5d8a45", "#8a3a3a", "#3f6472"];
+
+export const TORSO_SHAPES: readonly TorsoShape[] = ["broad", "standard", "narrow"];
+export const HEAD_SHAPES: readonly HeadShape[] = ["round", "oval", "square"];
+export const OUTFITS: readonly Outfit[] = ["none", "armor", "robe", "tunic", "chainmail"];
+export const HAIR_STYLES: readonly HairStyle[] = ["short", "long", "bob", "bun"];
+
+/** Случайные параметры из seeded-ГСЧ. */
+export function randomCharacterParams(rnd: () => number): CharacterParams {
+  const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rnd() * arr.length)];
+  const outfit = pick(OUTFITS);
+  const tones = OUTFIT_TONES[outfit];
+  const gender: Gender = rnd() < 0.5 ? "male" : "female";
+  return {
+    torso: pick(TORSO_SHAPES),
+    head: pick(HEAD_SHAPES),
+    gender,
+    outfit,
+    skin: pick(SKIN_TONES),
+    hairColor: rnd() < 0.75 ? pick(HAIR_TONES) : null,
+    hairStyle: gender === "male" ? "short" : pick(["long", "long", "bob", "bun", "short"]),
+    outfitColor: tones.length ? pick(tones) : "#00000000",
+    accentColor: pick(ACCENT_TONES),
+  };
+}

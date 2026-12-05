@@ -15,6 +15,7 @@
 | `npx tsx scripts/make-svg-tiles.ts` | сгенерировать SVG-тайлы земли в `assets/tiles/` |
 | `npm run build-tileset` | собрать `public/tileset.png` из SVG-земли (сетка 8×2 ячеек 32×32, cell = ID тайла) |
 | `npx tsx scripts/make-svg-characters.ts` | сгенерировать SVG-персонажей в `assets/characters/` |
+| `npx tsx scripts/make-random-characters.ts` | лист случайных персонажей (4 ракурса) → `public/character-sheet.html` |
 | `npx tsx scripts/raster-player.ts <variant>` | растеризовать SVG-персонажа в `public/player/` (front/back/side + зеркало) |
 | `npm run perf`       | headless-бенчмарк производительности (строка в `perf-history.jsonl`) |
 | `npm test`           | юнит-тесты (Vitest, headless NullEngine)         |

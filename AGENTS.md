@@ -4,9 +4,14 @@
 
 - Вся новая графика игры (персонажи, торсы, предметы, иконки) генерируется
   как **SVG** проектными скриптами и растеризуется для игры:
-  - `scripts/make-svg-characters.ts` — исходники SVG: варианты персонажей
-    параметричны (цвет торса, наплечники/воротник/пояс), ракурсы
-    `front` / `back` / `side`;
+  - `src/characters/` — послойная сборка персонажа «параметры → SVG»
+    (форма торса/головы-вариант, пол, волосы, одежда
+    none/armor/robe/tunic/chainmail, ракурсы `front`/`back`/`side`):
+    `params.ts` (типы/палитры/рандом), `torso.ts`, `outfit.ts`, `head.ts`,
+    `characterSvg.ts` (композиция слоёв torso→outfit→head);
+  - `scripts/make-svg-characters.ts` — пресеты модуля (base/defender/mage/town);
+  - `scripts/make-random-characters.ts` — лист случайных персонажей со всеми
+    4 ракурсами → `public/character-sheet.html` (визуальная оценка);
   - `scripts/raster-player.ts <variant> [--size=256]` — растеризация в
     `public/player/` (front/back/side + зеркало side для right);
   - растеризатор — `@resvg/resvg-js`.
