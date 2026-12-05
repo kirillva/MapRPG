@@ -12,16 +12,18 @@ export interface TileType {
   /** ID тайла (индекс в TILE_TYPES). */
   readonly id: number;
   readonly name: string;
-  /** Плоский цвет в формате #RRGGBB. */
+  /** Плоский цвет #RRGGBB — tint-подложка и отладка. */
   readonly color: string;
+  /** Ячейка атласа public/tileset.png. */
+  readonly cell: number;
 }
 
 export const TILE_TYPES: readonly TileType[] = [
-  { id: 0, name: "grass", color: "#6a994e" },
-  { id: 1, name: "forest", color: "#386641" },
-  { id: 2, name: "water", color: "#3d7ea6" },
-  { id: 3, name: "sand", color: "#e5c97e" },
-  { id: 4, name: "rock", color: "#8d8d86" },
+  { id: 0, name: "grass", color: "#6a994e", cell: 0 },
+  { id: 1, name: "forest", color: "#386641", cell: 1 },
+  { id: 2, name: "water", color: "#3d7ea6", cell: 2 },
+  { id: 3, name: "sand", color: "#e5c97e", cell: 3 },
+  { id: 4, name: "rock", color: "#8d8d86", cell: 4 },
 ];
 
 /** Количество типов тайлов — одновременно граница допустимых ID. */

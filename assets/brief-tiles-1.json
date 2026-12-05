@@ -1,0 +1,34 @@
+{
+  "project": "map-tiles",
+  "style": "seamless tileable game texture, top-down orthographic view, painterly micro-detail, uniform lighting across the whole surface, no text, no borders, no focal objects, no horizon",
+  "assets": [
+    {
+      "name": "grass",
+      "purpose": "seamless tileable texture of wild grass meadow from above: short grass blades, uniform medium green tones, even detail density, no paths, no objects",
+      "size": "512x512",
+      "count": 1,
+      "quality": "draft"
+    },
+    {
+      "name": "forest",
+      "purpose": "seamless tileable texture of dense tree canopy from above: dark green foliage clusters, no trunks, no visible ground, even detail density",
+      "size": "512x512",
+      "count": 1,
+      "quality": "draft"
+    },
+    {
+      "name": "water",
+      "purpose": "seamless tileable texture of water surface from above: gentle ripples, calm blue tones, no shore, no foam line, no objects",
+      "size": "512x512",
+      "count": 1,
+      "quality": "draft"
+    },
+    {
+      "name": "sand",
+      "purpose": "seamless tileable texture of fine sand from above: light beige, subtle wind ripples and grains, no shells, no stones",
+      "size": "512x512",
+      "count": 1,
+      "quality": "draft"
+    }
+  ]
+}

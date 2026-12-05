@@ -13,6 +13,8 @@ export interface TopDownControlsOptions {
   worldSize: number;
   /** Запасной размер обзора, если границы камеры ещё не выставлены. */
   viewHeight: number;
+  /** Вызывается при любом ручном вводе (клавиши, перетаскивание) — для выхода из режима follow. */
+  onManualInput?: () => void;
 }
 
 /** Стрелки → направление в экранных координатах (x — вправо, y — вниз). */
@@ -46,6 +48,7 @@ export class TopDownCameraControls {
   private dragging = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
+  private enabled = true;
   private readonly cleanupFns: Array<() => void> = [];
 
   constructor(camera: TargetCamera, engine: AbstractEngine, options: TopDownControlsOptions) {
@@ -91,6 +94,18 @@ export class TopDownCameraControls {
       cleanup();
     }
     this.cleanupFns.length = 0;
+  }
+
+  /**
+   * Включает/выключает управление камерой. При выключении скорость
+   * и зажатые клавиши сбрасываются, update() становится no-op.
+   */
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.velocity.set(0, 0, 0);
+      this.pressedKeys.clear();
+    }
   }
 
   // ---- Публичный API (используется слушателями и тестами) ----
@@ -157,6 +172,9 @@ export class TopDownCameraControls {
    * перемещение камеры с ограничением границами мира.
    */
   update(dtSeconds: number): void {
+    if (!this.enabled) {
+      return;
+    }
     const direction = this.keyScreenDirection();
     // Экранные координаты (y вниз) → мировые через базис экрана.
     const targetVx = (this.screenRight.x * direction.x - this.screenUp.x * direction.y) * this.options.panSpeed;
@@ -193,6 +211,7 @@ export class TopDownCameraControls {
     }
     this.dragStart(event.clientX, event.clientY);
     this.setCanvasCursor("grabbing");
+    this.options.onManualInput?.();
     event.preventDefault();
   }
 
@@ -214,6 +233,7 @@ export class TopDownCameraControls {
     }
     event.preventDefault(); // стрелки не должны прокручивать страницу
     this.keyDown(event.code);
+    this.options.onManualInput?.();
   }
 
   private onKeyUp(event: KeyboardEvent): void {

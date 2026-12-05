@@ -11,14 +11,18 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "generate": "tsx scripts/generate-map.ts",
+    "build-tileset": "tsx scripts/build-tileset.ts",
+    "build-player": "tsx scripts/build-player.ts",
     "perf": "node --expose-gc --import tsx scripts/perf-bench.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^9.38.1",
+    "pngjs": "^7.0.0",
     "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/pngjs": "^6.0.5",
     "@types/sql.js": "^1.16.1",
     "happy-dom": "^21.0.4",
     "tsx": "^4.23.15",

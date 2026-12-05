@@ -79,3 +79,12 @@ export function worldPerPixel(
   const viewHeight = top !== null && bottom !== null ? top - bottom : fallbackViewHeight;
   return viewHeight / Math.max(1, engine.getRenderHeight());
 }
+
+/**
+ * Один шаг плавного следования камеры: экспоненциальное приближение
+ * current к target. response — скорость сближения (1/сек).
+ */
+export function followStep(current: number, target: number, dtSeconds: number, response: number): number {
+  const blend = Math.min(1, dtSeconds * response);
+  return current + (target - current) * blend;
+}

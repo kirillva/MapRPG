@@ -1,0 +1,13 @@
+{
+  "project": "map-tiles",
+  "style": "seamless tileable game texture, top-down orthographic view, uniform lighting across the whole surface, no text, no borders, no focal objects, no horizon",
+  "assets": [
+    {
+      "name": "forest-b",
+      "purpose": "seamless tileable variant of dense tree canopy texture from above: dark green foliage clusters with visible crown shapes, cluster layout distinct from uniform noise version, no trunks, no visible ground",
+      "size": "512x512",
+      "count": 1,
+      "quality": "draft"
+    }
+  ]
+}

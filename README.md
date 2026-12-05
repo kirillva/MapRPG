@@ -12,6 +12,8 @@
 | -------------------- | ------------------------------------------------ |
 | `npm run dev`        | dev-сервер Vite                                  |
 | `npm run generate`   | записать карту в `public/map.db` (SQLite; сид из `MAP_SEED`; можно `-- --seed=42`) |
+| `npm run build-tileset` | собрать `public/tileset.png` из текстур в `assets/tileset/` (сетка 8×2 ячеек 32×32) |
+| `npm run build-player` | нарезать `public/player/*.png` из листа `assets/player/sheet.png` (позы 128×128) |
 | `npm run perf`       | headless-бенчмарк производительности (строка в `perf-history.jsonl`) |
 | `npm test`           | юнит-тесты (Vitest, headless NullEngine)         |
 | `npm run test:watch` | тесты в режиме наблюдения                         |
@@ -26,7 +28,8 @@
 - `src/camera/topDownCamera.ts` — ортографическая камера вида сверху
 - `src/camera/topDownCameraControls.ts` — управление: стрелки (с инерцией) + перетаскивание мышью
 - `src/world/ground.ts` — плоская поверхность (unlit-материал)
-- `src/tiles/palette.ts` — палитра типов тайлов (ID → плоский цвет), без зависимостей от Babylon
+- `src/tiles/palette.ts` — палитра типов тайлов (ID → плоский цвет + ячейка атласа), без зависимостей от Babylon
+- `src/tiles/tileset.ts` — раскладка атласа тайлов (ячейки, варианты по хешу координат)
 - `src/tiles/chunk.ts` — данные чанка: TileChunk, валидация, аксессоры
 - `src/map/generate.ts` — seeded-генерация случайных чанков (mulberry32 + fmix32)
 - `src/map/chunkCoords.ts` — координата мира → чанк сетки (с зажимом в границы)

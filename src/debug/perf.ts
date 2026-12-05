@@ -124,7 +124,7 @@ function elementBytes(data: { length: number }): number {
 
 export function meshGeometryBytes(mesh: AbstractMesh): number {
   let bytes = 0;
-  for (const kind of ["position", "normal", "color"] as const) {
+  for (const kind of ["position", "normal", "color", "uv"] as const) {
     const data = mesh.getVerticesData(kind);
     if (data) {
       bytes += data.length * elementBytes(data);

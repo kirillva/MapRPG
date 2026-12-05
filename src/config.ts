@@ -30,13 +30,16 @@ export const WORLD_SIZE = CHUNK_COLUMNS * CHUNK_SIZE;
 export const CAMERA_HEIGHT = 100;
 
 /** Общий видимый размер мира по вертикали экрана (зум). */
-export const VIEW_HEIGHT = 60;
+export const VIEW_HEIGHT = 24;
 
 /** Скорость панорамирования стрелками, единиц мира в секунду. */
 export const PAN_SPEED = 80;
 
 /** Сглаживание скорости панорамирования (1/сек): больше — отзывчивее. */
 export const PAN_RESPONSE = 8;
+
+/** Скорость плавного следования камеры за персонажем (1/сек). */
+export const CAMERA_FOLLOW_RESPONSE = 5;
 
 /** Цвет поверхности (unlit, плоский). */
 export const GROUND_COLOR = "#232d23";

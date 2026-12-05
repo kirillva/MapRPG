@@ -1,10 +1,11 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
 import { TILES_PER_CHUNK_SIDE } from "../config";
 import { createTestEngine } from "../testUtils";
 import type { TileChunk } from "../tiles/chunk";
-import { TILE_TYPES } from "../tiles/palette";
+import { TILESET_VARIANTS, tileVariantAt, tilesetCell, tilesetCellRect } from "../tiles/tileset";
 import { buildChunkMesh, chunkMeshName, createChunkMaterial } from "./chunkMesh";
 
 function chunkWith(fill: (tileRow: number, tileCol: number) => number): TileChunk {
@@ -25,14 +26,29 @@ describe("chunkMeshName", () => {
 });
 
 describe("createChunkMaterial", () => {
-  it("unlit: белый emissive, чёрный specular", () => {
+  it("unlit: emissive чёрный (текстура идёт в emissiveTexture), specular чёрный", () => {
+    const engine = createTestEngine();
+    const scene = new Scene(engine);
+    const material = createChunkMaterial(scene, false);
+    try {
+      expect(material.disableLighting).toBe(true);
+      expect(material.emissiveColor).toEqual(Color3.Black());
+      expect(material.specularColor).toEqual(Color3.Black());
+      expect(material.emissiveTexture).toBeNull();
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
+  it("с текстурой вешает emissiveTexture с NEAREST-сэмплингом", () => {
     const engine = createTestEngine();
     const scene = new Scene(engine);
     const material = createChunkMaterial(scene);
     try {
-      expect(material.disableLighting).toBe(true);
-      expect(material.emissiveColor).toEqual(Color3.White());
-      expect(material.specularColor).toEqual(Color3.Black());
+      expect(material.emissiveTexture).not.toBeNull();
+      expect(material.emissiveTexture!.samplingMode).toBe(Texture.NEAREST_SAMPLINGMODE);
+      expect(material.emissiveTexture!.noMipmap).toBe(true);
     } finally {
       scene.dispose();
       engine.dispose();
@@ -49,7 +65,7 @@ describe("buildChunkMesh", () => {
   ): void {
     const engine = createTestEngine();
     const scene = new Scene(engine);
-    const material = createChunkMaterial(scene);
+    const material = createChunkMaterial(scene, false);
     const mesh = buildChunkMesh(chunk, row, col, scene, material);
     try {
       run(mesh);
@@ -68,7 +84,7 @@ describe("buildChunkMesh", () => {
     });
   });
 
-  it("размещает чанк в мировых координатах и краит вершины палитрой", () => {
+  it("размещает чанк в мировых координатах и краит вершины tint-джиттером", () => {
     // чанк (1, 2): X ∈ [200, 300], Z ∈ [100, 200]
     withMesh(chunkWith(() => 2), 1, 2, (mesh) => {
       const positions = mesh.getVerticesData("position");
@@ -88,27 +104,30 @@ describe("buildChunkMesh", () => {
       expect(minZ).toBe(100);
       expect(maxZ).toBe(200);
 
-      const water = Color3.FromHexString(TILE_TYPES[2].color);
       const colors = mesh.getVerticesData("color");
       expect(colors).not.toBeNull();
       for (let v = 0; v < colors!.length / 4; v++) {
-        expect(colors![v * 4]).toBeCloseTo(water.r);
-        expect(colors![v * 4 + 1]).toBeCloseTo(water.g);
-        expect(colors![v * 4 + 2]).toBeCloseTo(water.b);
+        expect(colors![v * 4]).toBeGreaterThanOrEqual(0.88 - 1e-6);
+        expect(colors![v * 4]).toBeLessThanOrEqual(1);
         expect(colors![v * 4 + 3]).toBe(1);
       }
     });
   });
 
-  it("красит каждый тайл своим цветом и соблюдает winding", () => {
+  it("красит тайлы tint-джиттером и соблюдает winding", () => {
     withMesh(chunkWith((tileRow, tileCol) => (tileRow + tileCol) % 2), 0, 0, (mesh) => {
-      const grass = Color3.FromHexString(TILE_TYPES[0].color);
-      const forest = Color3.FromHexString(TILE_TYPES[1].color);
       const colors = mesh.getVerticesData("color")!;
 
-      // тайл (0,0) → id 0 (трава), тайл (1,0) → id 1 (лес): вершины 0..3 и 4..7
-      expect(colors[0]).toBeCloseTo(grass.r);
-      expect(colors[16]).toBeCloseTo(forest.r);
+      // все 4 вершины тайла (0,0) — один tint в диапазоне [0.88, 1.0]
+      // (r вершин 0, 1, 2 — смещения 0, 4, 8; alpha вершины 0 — смещение 3)
+      expect(colors[0]).toBeCloseTo(colors[4]);
+      expect(colors[0]).toBeCloseTo(colors[8]);
+      expect(colors[0]).toBeGreaterThanOrEqual(0.88 - 1e-6);
+      expect(colors[0]).toBeLessThanOrEqual(1);
+      expect(colors[3]).toBe(1);
+      // соседний тайл получает другой tint
+      expect(colors[16]).not.toBe(colors[0]);
+      expect(colors[16]).toBeGreaterThanOrEqual(0.88 - 1e-6);
 
       // первый тайл: [v1,v2,v3] + [v0,v1,v3] — как у CreateGround (left-handed)
       const indices = mesh.getIndices();
@@ -125,5 +144,36 @@ describe("buildChunkMesh", () => {
         expect(normals[v * 3 + 2]).toBe(0);
       }
     });
+  });
+
+  it("даёт тайлам UV ячейки атласа с вариантом по хешу координат", () => {
+    const expected = (typeId: number): number[] => {
+      const rect = tilesetCellRect(tilesetCell(typeId, tileVariantAt(0, 0)));
+      return [rect.u0, rect.v0, rect.u1, rect.v0, rect.u1, rect.v1, rect.u0, rect.v1];
+    };
+
+    // все тайлы — grass (тип 0)
+    withMesh(chunkWith(() => 0), 0, 0, (mesh) => {
+      const uvs = mesh.getVerticesData("uv")!;
+      expect(uvs.length).toBe(mesh.getTotalVertices() * 2);
+      // v0(u0,v0) v1(u1,v0) v2(u1,v1) v3(u0,v1)
+      expect(Array.from(uvs.slice(0, 8))).toEqual(expected(0));
+    });
+
+    // все тайлы — rock (тип 4)
+    withMesh(chunkWith(() => 4), 0, 0, (mesh) => {
+      const uvs = mesh.getVerticesData("uv")!;
+      expect(Array.from(uvs.slice(0, 8))).toEqual(expected(4));
+    });
+
+    // варианты детерминированы и лежат в диапазоне
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const variant = tileVariantAt(row, col);
+        expect(variant).toBeGreaterThanOrEqual(0);
+        expect(variant).toBeLessThan(TILESET_VARIANTS);
+        expect(tileVariantAt(row, col)).toBe(variant);
+      }
+    }
   });
 });

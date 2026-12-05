@@ -124,8 +124,8 @@ describe("TopDownCameraControls — стрелки", () => {
 });
 
 describe("TopDownCameraControls — перетаскивание", () => {
-  // Вьюпорт 800×400, viewHeight 60 → 0.15 единиц мира на пиксель.
-  const UNITS_PER_PIXEL = 0.15;
+  // Вьюпорт 800×400: единиц мира на пиксель = viewHeight / высота вьюпорта.
+  const UNITS_PER_PIXEL = VIEW_HEIGHT / 400;
 
   it("сдвигает камеру на дельту пикселей (содержимое следует за курсором)", () => {
     withControls(({ scene, controls }) => {
@@ -170,5 +170,49 @@ describe("TopDownCameraControls — прочее", () => {
       v.x = 999;
       expect(controls.getVelocity().x).not.toBe(999);
     });
+  });
+});
+
+describe("TopDownCameraControls — режимы", () => {
+  it("setEnabled(false) останавливает движение и сбрасывает зажатые клавиши", () => {
+    withControls(({ scene, controls }) => {
+      const camera = scene.activeCamera!;
+      controls.keyDown("ArrowRight");
+      controls.setEnabled(false);
+      tick(controls, 1);
+      expect(camera.position.x).toBe(START.startX);
+      expect(controls.getVelocity().x).toBe(0);
+
+      controls.setEnabled(true);
+      tick(controls, 1);
+      // клавиши сброшены при выключении — движение не возобновилось само
+      expect(camera.position.x).toBe(START.startX);
+
+      controls.keyDown("ArrowRight");
+      tick(controls, 1);
+      expect(camera.position.x).toBeGreaterThan(START.startX);
+    });
+  });
+
+  it("onManualInput вызывается при нажатии стрелки", () => {
+    const engine = createTestEngine();
+    const scene = new Scene(engine);
+    const camera = createTopDownCamera(scene, { ...START, viewHeight: VIEW_HEIGHT });
+    let manualInputs = 0;
+    const controls = new TopDownCameraControls(camera, engine, {
+      ...OPTIONS,
+      onManualInput: () => manualInputs++,
+    });
+    try {
+      controls.attach(scene);
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "ArrowRight" }));
+      expect(manualInputs).toBe(1);
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyP" }));
+      expect(manualInputs).toBe(1); // посторонняя клавиша не считается ручным вводом камеры
+    } finally {
+      controls.detach();
+      scene.dispose();
+      engine.dispose();
+    }
   });
 });

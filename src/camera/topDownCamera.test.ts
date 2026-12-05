@@ -6,7 +6,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
 import { createTestEngine } from "../testUtils";
-import { applyOrthoBounds, computeOrthoBounds, createTopDownCamera, worldPerPixel } from "./topDownCamera";
+import { applyOrthoBounds, computeOrthoBounds, createTopDownCamera, followStep, worldPerPixel } from "./topDownCamera";
 
 const VIEW_HEIGHT = 60;
 const START = { startX: 500, startZ: 500, height: 100 };
@@ -103,5 +103,27 @@ describe("worldPerPixel", () => {
       // 60 единиц мира на 400 пикселей высоты
       expect(worldPerPixel(camera, engine, VIEW_HEIGHT)).toBeCloseTo(0.15);
     });
+  });
+});
+
+describe("followStep", () => {
+  it("приближается к цели экспоненциально", () => {
+    // dt * response = 0.5 → половина расстояния
+    expect(followStep(0, 10, 0.1, 5)).toBeCloseTo(5);
+    expect(followStep(5, 10, 0.1, 5)).toBeCloseTo(7.5);
+  });
+
+  it("в цели стоит и не перелетает", () => {
+    expect(followStep(10, 10, 0.1, 5)).toBeCloseTo(10);
+    // blend зажимается единицей: за один большой шаг — ровно в цель
+    expect(followStep(0, 10, 1, 5)).toBeCloseTo(10);
+  });
+
+  it("сходится к цели серией шагов", () => {
+    let value = 0;
+    for (let i = 0; i < 120; i++) {
+      value = followStep(value, 42, 1 / 60, 5);
+    }
+    expect(value).toBeCloseTo(42, 1);
   });
 });

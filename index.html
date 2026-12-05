@@ -32,6 +32,36 @@
         pointer-events: none;
         user-select: none;
       }
+      #dpad {
+        position: fixed;
+        left: 12px;
+        bottom: 12px;
+        display: grid;
+        grid-template-columns: repeat(3, 48px);
+        grid-template-rows: repeat(3, 48px);
+        gap: 6px;
+        user-select: none;
+      }
+      #dpad button {
+        border: 1px solid rgba(207, 232, 207, 0.55);
+        border-radius: 8px;
+        background: rgba(16, 24, 18, 0.8);
+        color: #e8ffe8;
+        font: 18px/1 monospace;
+        cursor: pointer;
+        touch-action: none;
+        padding: 0;
+      }
+      #dpad button:active {
+        background: rgba(207, 232, 207, 0.25);
+      }
+      #dpad .dpad-follow {
+        font-size: 10px;
+      }
+      #dpad .dpad-follow.active {
+        background: rgba(120, 200, 140, 0.45);
+        border-color: #78c88c;
+      }
       #perf {
         position: fixed;
         top: 8px;

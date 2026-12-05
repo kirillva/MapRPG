@@ -6,6 +6,9 @@ screenshots/
 # карта генерируется: npm run generate (после клонирования обязательно)
 public/map.db
 
+# сырые попытки генерации текстур (в git идут только отобранные assets/tileset/)
+assets/creative/
+
 # системный мусор
 Thumbs.db
 .DS_Store

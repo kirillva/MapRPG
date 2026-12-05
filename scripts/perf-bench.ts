@@ -53,7 +53,7 @@ function report(label: string, value: string, limit?: number): void {
 
 const engine = createTestEngine();
 const scene = new Scene(engine);
-const material = createChunkMaterial(scene);
+const material = createChunkMaterial(scene, false);
 
 // ---- 1. генерация ----
 const SEED = 20261205;
