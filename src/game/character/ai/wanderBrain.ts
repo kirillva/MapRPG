@@ -5,7 +5,7 @@
 import { mulberry32 } from "../../../map/generate";
 import type { BrainContext } from "../../turns/brain";
 import type { Action } from "../../turns/action";
-import { AIBrain } from "./AIBrain";
+import { AIBrain } from "./aiBrain";
 
 export class WanderBrain extends AIBrain {
   private turns: number;

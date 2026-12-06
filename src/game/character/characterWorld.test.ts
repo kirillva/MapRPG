@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { WORLD_SIZE } from "../../config";
-import { Character } from "./Character";
-import { CharacterWorld } from "./CharacterWorld";
+import { Character } from "./character";
+import { CharacterWorld } from "./characterWorld";
 import { buildCatalog } from "../../characters/items";
 import type { CharacterParams } from "../../characters/params";
 

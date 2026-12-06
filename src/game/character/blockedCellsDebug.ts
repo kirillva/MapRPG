@@ -8,7 +8,7 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
-import type { CharacterWorld } from "./CharacterWorld";
+import type { CharacterWorld } from "./characterWorld";
 
 const DEBUG_Y = 0.12;
 

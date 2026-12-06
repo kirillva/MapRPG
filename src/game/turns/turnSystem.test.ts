@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { Character } from "../character/Character";
-import { CharacterWorld } from "../character/CharacterWorld";
+import { Character } from "../character/character";
+import { CharacterWorld } from "../character/characterWorld";
 import { buildCatalog } from "../../characters/items";
 import type { CharacterParams } from "../../characters/params";
 import type { AttackPattern } from "../combat/attackPattern";
-import { TurnSystem } from "./TurnSystem";
+import { TurnSystem } from "./turnSystem";
+import { WorldState } from "../state";
 import type { Action } from "./action";
 import type { Brain, BrainContext } from "./brain";
 
@@ -51,7 +52,8 @@ describe("TurnSystem", () => {
 
     const brain = new SpyBrain();
     brain.next = { kind: "step", dcol: 0, drow: 1 };
-    const system = new TurnSystem(world, [hero, ai], new Map([[ai, brain]]), () => undefined);
+    const state = new WorldState();
+    const system = new TurnSystem(world, [hero, ai], new Map([[ai, brain]]), () => undefined, state);
 
     system.playerActed({ kind: "step", dcol: 1, drow: 0 }, hero);
 
@@ -59,6 +61,9 @@ describe("TurnSystem", () => {
     expect(brain.decideCalls).toBe(1);
     expect(brain.lastCtx?.target).toBe(hero);
     expect(ai.row).toBe(11);
+    // тик = действие игрока; состояние анимации
+    expect(state.tick).toBe(1);
+    expect(hero.anim).toBe("walk");
   });
 
   it("атака бьёт по клеткам паттерна и убивает", () => {
@@ -70,18 +75,28 @@ describe("TurnSystem", () => {
     world.add(target);
 
     let deaths = 0;
+    const state = new WorldState();
     const system = new TurnSystem(
       world,
       [hero, target],
       new Map(),
       () => POINT_BLANKET,
+      state,
       { onDeath: () => (deaths += 1) },
     );
 
-    // front: клетка (10,11) — ровно под паттерном; hp 20, урон 5 → жив
+    // front: клетка перед футпринтом; hp 20, урон 5 → жив
     system.playerActed({ kind: "attack", pattern: POINT_BLANKET }, hero);
     expect(target.stats.hp).toBe(15);
     expect(deaths).toBe(0);
+    // подсветка атаки живёт в тиках: видна на текущем, гаснет на следующем
+    expect(state.activeEffects().length).toBe(1);
+    expect(hero.anim).toBe("attack");
+
+    system.playerActed({ kind: "wait" }, hero);
+    expect(state.tick).toBe(2);
+    expect(state.activeEffects().length).toBe(0);
+    expect(hero.anim).toBe("idle");
 
     // добиваем
     target.takeDamage(5);
@@ -98,7 +113,7 @@ describe("TurnSystem", () => {
     const world = new CharacterWorld();
     const hero = new Character("hero", 5, 5, params, catalog);
     world.add(hero);
-    const system = new TurnSystem(world, [hero], new Map(), () => undefined);
+    const system = new TurnSystem(world, [hero], new Map(), () => undefined, new WorldState());
     system.playerActed({ kind: "wait" }, hero);
     expect(hero.col).toBe(5);
     expect(hero.row).toBe(5);

@@ -9,7 +9,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { createPlayerMesh, stepMeshPosition, type PlayerPose } from "../player";
 import { poseDataUrl, poseDataUrlSync } from "../../characters/runtime";
 import { viewOverrides } from "../../characters/overrides";
-import type { Character } from "./Character";
+import type { Character } from "./character";
 
 /** поза → вид персонажа (для офсетов) */
 const POSE_VIEW: Record<PlayerPose, "front" | "back" | "side" | "right"> = {

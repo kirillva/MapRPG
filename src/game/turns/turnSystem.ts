@@ -3,10 +3,11 @@
  * каждый живой ИИ отвечает одним своим действием (decide → resolve).
  * Шаг и атака — равноправные Action; смерть снимает персонажа с мира.
  */
-import type { Character } from "../character/Character";
-import type { CharacterWorld } from "../character/CharacterWorld";
+import type { Character } from "../character/character";
+import type { CharacterWorld } from "../character/characterWorld";
 import { attackCells, FACING_BY_POSE } from "../combat/attackPattern";
 import type { AttackPattern } from "../combat/attackPattern";
+import type { WorldState } from "../state";
 import type { Action } from "./action";
 import type { Brain, BrainContext } from "./brain";
 
@@ -21,6 +22,7 @@ export class TurnSystem {
     private readonly characters: readonly Character[],
     private readonly brains: ReadonlyMap<Character, Brain>,
     private readonly attackPatternFor: (character: Character) => AttackPattern | undefined,
+    private readonly state: WorldState,
     private readonly hooks: TurnSystemHooks = {},
   ) {}
 
@@ -33,18 +35,24 @@ export class TurnSystem {
       const response = brain?.decide(this.contextFor(character, actor));
       if (response) this.resolve(character, response);
     }
+    // тик = действие игрока; эффекты живут в тиках
+    this.state.tick += 1;
+    this.state.prune();
   }
 
   /** Применить действие к миру. */
   resolve(actor: Character, action: Action): void {
     switch (action.kind) {
       case "step":
+        actor.anim = "walk";
         this.world.tryStep(actor, action.dcol, action.drow);
         break;
       case "attack": {
+        actor.anim = "attack";
         const facing = FACING_BY_POSE[actor.pose];
         // центр футпринта (col..col+2), а не угловой anchor
         const cells = attackCells(action.pattern, actor.col + 1, actor.row + 1, facing);
+        this.state.pushAttackEffect(cells);
         for (const target of this.characters) {
           if (!target.alive) continue;
           const hit = cells.some((c) => c.col === target.col && c.row === target.row);
@@ -58,6 +66,7 @@ export class TurnSystem {
         break;
       }
       case "wait":
+        actor.anim = "idle";
         break;
     }
   }

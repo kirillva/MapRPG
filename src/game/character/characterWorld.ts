@@ -5,7 +5,7 @@
  */
 import { WORLD_SIZE } from "../../config";
 import { PLAYER_FOOTPRINT } from "../player";
-import type { Character } from "./Character";
+import type { Character } from "./character";
 
 export class CharacterWorld {
   /** Занятые клетки: col * WORLD_SIZE + row. */

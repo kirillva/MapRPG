@@ -23,21 +23,17 @@ import {
 } from "./game/player";
 import { GRID_NAME } from "./debug/grid";
 import { debugFlags, setDebugEnabled } from "./debug/flags";
-import { Character } from "./game/character/Character";
-import { CharacterView } from "./game/character/CharacterView";
-import { CharacterWorld } from "./game/character/CharacterWorld";
-import { BlockedCellsDebug } from "./game/character/BlockedCellsDebug";
-import {
-  attackCells,
-  FACING_BY_POSE,
-  SWORD_PATTERN,
-  type AttackPattern,
-} from "./game/combat/attackPattern";
-import { AttackDebugView } from "./game/combat/AttackDebugView";
-import { PlayerBrain } from "./game/character/PlayerBrain";
-import { WanderBrain } from "./game/character/ai/WanderBrain";
-import type { AIBrain } from "./game/character/ai/AIBrain";
-import { TurnSystem } from "./game/turns/TurnSystem";
+import { Character } from "./game/character/character";
+import { CharacterView } from "./game/character/characterView";
+import { CharacterWorld } from "./game/character/characterWorld";
+import { BlockedCellsDebug } from "./game/character/blockedCellsDebug";
+import { FACING_BY_POSE, SWORD_PATTERN, type AttackPattern } from "./game/combat/attackPattern";
+import { WorldState } from "./game/state";
+import { AttackDebugView } from "./game/combat/attackDebugView";
+import { PlayerBrain } from "./game/character/playerBrain";
+import { WanderBrain } from "./game/character/ai/wanderBrain";
+import type { AIBrain } from "./game/character/ai/aiBrain";
+import { TurnSystem } from "./game/turns/turnSystem";
 import type { Brain } from "./game/turns/brain";
 import { randomCharacterParams } from "./characters/params";
 import { mulberry32 } from "./map/generate";
@@ -96,10 +92,6 @@ const gridMesh = scene.getMeshByName(GRID_NAME);
 const ATTACK_PATTERNS: Partial<Record<string, AttackPattern>> = {
   sword: SWORD_PATTERN,
 };
-let attackCellsCache: { col: number; row: number }[] = [];
-let attackUntil = 0;
-/** TTL подсветки атаки: с запасом на задержку скриншотов иinspection. */
-const ATTACK_TTL_MS = 2000;
 
 function applyDebugFlags(): void {
   if (gridMesh) gridMesh.isVisible = debugFlags.enabled;
@@ -110,13 +102,10 @@ function applyDebugFlags(): void {
   if (debugFlags.enabled) blockedDebug.update(world, hero.col, hero.row, 18);
 }
 
-/** Удар текущим оружием: подсветка клеток + действие через TurnSystem. */
+/** Удар текущим оружием: действие через TurnSystem; подсветка — из state. */
 function attack(): void {
   const pattern = ATTACK_PATTERNS[hero.params.weapon];
   if (!pattern) return;
-  const facing = FACING_BY_POSE[hero.pose];
-  attackCellsCache = attackCells(pattern, hero.col + 1, hero.row + 1, facing);
-  attackUntil = performance.now() + ATTACK_TTL_MS;
   turnSystem.playerActed({ kind: "attack", pattern }, hero);
 }
 
@@ -154,6 +143,7 @@ for (let i = 0; i < AI_COUNT; i++) {
 applyDebugFlags();
 
 // TurnSystem: действие ГГ → ответы ИИ; смерть снимает с мира и прячет меш
+const worldState = new WorldState();
 const brains = new Map<Character, Brain>();
 for (const agent of agents) brains.set(agent.character, agent.brain);
 const turnSystem = new TurnSystem(
@@ -161,6 +151,7 @@ const turnSystem = new TurnSystem(
   [hero, ...agents.map((a) => a.character)],
   brains,
   (character) => ATTACK_PATTERNS[character.params.weapon],
+  worldState,
   {
     onDeath: (character) => {
       if (character === hero) heroView.hide();
@@ -283,8 +274,9 @@ engine.runRenderLoop(() => {
     agent.view.sync(agent.character, dt);
   }
   if (blockedDebug.visible) blockedDebug.update(world, hero.col, hero.row, 18);
+  // подсветка атаки — чистое чтение состояния (effect живёт в тиках)
   if (attackDebug.visible) {
-    attackDebug.update(performance.now() < attackUntil ? attackCellsCache : []);
+    attackDebug.update(worldState.activeEffects().flatMap((e) => e.cells));
   }
   if (facingDebug.visible) {
     const f = FACING_BY_POSE[hero.pose];
@@ -342,9 +334,29 @@ window.addEventListener("resize", () => {
   controlScheme,
   pressedDirections,
   attackDebug,
+  facingDebug,
   attack,
-  get attackState(): { cells: number; until: number } {
-    return { cells: attackCellsCache.length, until: attackUntil };
+  worldState,
+  /** Снапшот состояния в памяти: позиции/pose/anim/tick/effects. */
+  dump(): unknown {
+    return {
+      tick: worldState.tick,
+      effects: worldState.activeEffects(),
+      hero: {
+        col: hero.col,
+        row: hero.row,
+        pose: hero.pose,
+        hp: hero.stats.hp,
+        alive: hero.alive,
+        anim: hero.anim,
+      },
+      agents: agents.map((a) => ({
+        col: a.character.col,
+        row: a.character.row,
+        alive: a.character.alive,
+        anim: a.character.anim,
+      })),
+    };
   },
   camera,
   chunkManager,

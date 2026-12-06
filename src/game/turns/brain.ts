@@ -2,8 +2,8 @@
  * Мозг персонажа: решает действия (не выполняет их сам). Выполнение —
  * TurnSystem.resolve; чистый decide тестируется без рендера.
  */
-import type { Character } from "../character/Character";
-import type { CharacterWorld } from "../character/CharacterWorld";
+import type { Character } from "../character/character";
+import type { CharacterWorld } from "../character/characterWorld";
 import type { AttackPattern } from "../combat/attackPattern";
 import type { Action } from "./action";
 

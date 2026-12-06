@@ -7,12 +7,16 @@ import type { CatalogEntry } from "../../characters/items";
 import type { CharacterParams } from "../../characters/params";
 import { applyDamage, applyHeal, computeStats, type CharacterStats } from "./stats";
 
+/** Состояние анимации персонажа: логика ставит, рендер/будущие кадры читают. */
+export type AnimState = "idle" | "walk" | "attack";
+
 export class Character extends Player {
   readonly id: string;
   params: CharacterParams;
   stats: CharacterStats;
   pose: PlayerPose = "front";
   alive = true;
+  anim: AnimState = "idle";
 
   constructor(
     id: string,
