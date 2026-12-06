@@ -20,8 +20,8 @@ const DEFAULT_PARAMS: CharacterParams = {
   hairColor: "#7a5230",
   hairStyle: "short",
   headwear: "none",
-  weapon: "none",
-  shield: "none",
+  weapon: "sword",
+  shield: "shield",
 };
 
 export function loadParams(): CharacterParams {

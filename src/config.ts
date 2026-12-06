@@ -39,7 +39,7 @@ export const PAN_SPEED = 80;
 export const PAN_RESPONSE = 8;
 
 /** Скорость плавного следования камеры за персонажем (1/сек). */
-export const CAMERA_FOLLOW_RESPONSE = 5;
+export const CAMERA_FOLLOW_RESPONSE = 3;
 
 /** Цвет поверхности (unlit, плоский). */
 export const GROUND_COLOR = "#232d23";

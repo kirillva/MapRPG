@@ -73,6 +73,11 @@ export class CharacterView {
     (this.mesh.material as StandardMaterial).diffuseTexture = texture;
   }
 
+  /** Спрятать меш (смерть персонажа). */
+  hide(): void {
+    this.mesh.isVisible = false;
+  }
+
   dispose(): void {
     this.disposed = true;
     this.mesh.dispose();

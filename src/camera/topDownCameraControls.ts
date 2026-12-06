@@ -15,6 +15,13 @@ export interface TopDownControlsOptions {
   viewHeight: number;
   /** Вызывается при любом ручном вводе (клавиши, перетаскивание) — для выхода из режима follow. */
   onManualInput?: () => void;
+  /**
+   * Слушать стрелки как панорамирование камеры. false — стрелки отданы
+   * персонажу (схема pc), камера двигается только перетаскиванием.
+   */
+  keyboard?: boolean;
+  /** Перетаскивание мышью/пальцем как панорамирование. Отключено по просьбе владельца. */
+  drag?: boolean;
 }
 
 /** Стрелки → направление в экранных координатах (x — вправо, y — вниз). */
@@ -71,16 +78,20 @@ export class TopDownCameraControls {
       this.cleanupFns.push(() => target.removeEventListener(type, handler));
     };
 
-    if (canvas) {
-      bind(canvas, "pointerdown", (event) => this.onPointerDown(event as PointerEvent));
+    if (this.options.drag !== false) {
+      if (canvas) {
+        bind(canvas, "pointerdown", (event) => this.onPointerDown(event as PointerEvent));
+      }
+      bind(window, "pointermove", (event) => this.onPointerMove(event as PointerEvent));
+      bind(window, "pointerup", () => this.handlePointerUp());
+      bind(window, "pointercancel", () => this.handlePointerUp());
     }
-    bind(window, "pointermove", (event) => this.onPointerMove(event as PointerEvent));
-    bind(window, "pointerup", () => this.handlePointerUp());
-    bind(window, "pointercancel", () => this.handlePointerUp());
-    bind(window, "keydown", (event) => this.onKeyDown(event as KeyboardEvent));
-    bind(window, "keyup", (event) => this.onKeyUp(event as KeyboardEvent));
-    // При потере фокуса окна «застрявшие» клавиши не должны продолжать двигать камеру.
-    bind(window, "blur", () => this.pressedKeys.clear());
+    if (this.options.keyboard !== false) {
+      bind(window, "keydown", (event) => this.onKeyDown(event as KeyboardEvent));
+      bind(window, "keyup", (event) => this.onKeyUp(event as KeyboardEvent));
+      // При потере фокуса окна «застрявшие» клавиши не должны продолжать двигать камеру.
+      bind(window, "blur", () => this.pressedKeys.clear());
+    }
 
     const observer = scene.onBeforeRenderObservable.add(() => {
       this.update(scene.getEngine().getDeltaTime() / 1000);
@@ -211,12 +222,16 @@ export class TopDownCameraControls {
     }
     this.dragStart(event.clientX, event.clientY);
     this.setCanvasCursor("grabbing");
-    this.options.onManualInput?.();
+    // onManualInput — только при реальном перетаскивании: одиночный клик
+    // (например, поймать фокус окна под клавиши) не должен выключать follow
     event.preventDefault();
   }
 
   private onPointerMove(event: PointerEvent): void {
+    if (!this.dragging) return;
+    const moved = event.clientX !== this.lastPointerX || event.clientY !== this.lastPointerY;
     this.dragMove(event.clientX, event.clientY);
+    if (moved) this.options.onManualInput?.();
   }
 
   private handlePointerUp(): void {

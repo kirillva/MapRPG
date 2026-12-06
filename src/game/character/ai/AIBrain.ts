@@ -1,11 +1,10 @@
 /**
- * Базовый класс ИИ-логики персонажа: за один ход мира решает максимум
- * один шаг (без ввода игрока). Наследники: WanderBrain и будущие
- * chase/flee/patrol.
+ * Базовый класс ИИ-логики: решает действия (Brain.decide), не выполняет их.
+ * Наследники: WanderBrain и будущие chase/flee/patrol.
  */
-import type { Character } from "../Character";
-import type { CharacterWorld } from "../CharacterWorld";
+import type { Brain, BrainContext } from "../../turns/brain";
+import type { Action } from "../../turns/action";
 
-export abstract class AIBrain {
-  abstract takeTurn(world: CharacterWorld, character: Character): void;
+export abstract class AIBrain implements Brain {
+  abstract decide(ctx: BrainContext): Action | null;
 }

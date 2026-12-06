@@ -27,16 +27,26 @@ import { Character } from "./game/character/Character";
 import { CharacterView } from "./game/character/CharacterView";
 import { CharacterWorld } from "./game/character/CharacterWorld";
 import { BlockedCellsDebug } from "./game/character/BlockedCellsDebug";
+import {
+  attackCells,
+  FACING_BY_POSE,
+  SWORD_PATTERN,
+  type AttackPattern,
+} from "./game/combat/attackPattern";
+import { AttackDebugView } from "./game/combat/AttackDebugView";
 import { PlayerBrain } from "./game/character/PlayerBrain";
 import { WanderBrain } from "./game/character/ai/WanderBrain";
 import type { AIBrain } from "./game/character/ai/AIBrain";
+import { TurnSystem } from "./game/turns/TurnSystem";
+import type { Brain } from "./game/turns/brain";
 import { randomCharacterParams } from "./characters/params";
 import { mulberry32 } from "./map/generate";
 import { currentCatalog, initCharacterRuntime, loadParams } from "./characters/runtime";
 import { initMapDb } from "./map/mapDb";
 import { SQL_WASM_URL } from "./map/wasmAsset";
 import { createScene } from "./scene";
-import { createDirectionPad } from "./ui/dpad";
+import { createDirectionPad, type Direction, type DirectionPad } from "./ui/dpad";
+import { stepVector } from "./game/player";
 
 const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement | null;
 if (!canvas) {
@@ -77,13 +87,37 @@ const playerOutline = createPlayerOutline(scene);
 
 // отладка: подсветка занятых зон (единый флаг debugFlags, клавиша O)
 const blockedDebug = new BlockedCellsDebug(scene);
+const attackDebug = new AttackDebugView(scene);
+// жёлтая клетка = направление взгляда ГГ (сверка ориентации паттерна)
+const facingDebug = new AttackDebugView(scene, "#ffcc00", "facingDebug");
 const gridMesh = scene.getMeshByName(GRID_NAME);
+
+// паттерны атаки по оружию:sword — прямоугольник вперёд-влево
+const ATTACK_PATTERNS: Partial<Record<string, AttackPattern>> = {
+  sword: SWORD_PATTERN,
+};
+let attackCellsCache: { col: number; row: number }[] = [];
+let attackUntil = 0;
+/** TTL подсветки атаки: с запасом на задержку скриншотов иinspection. */
+const ATTACK_TTL_MS = 2000;
 
 function applyDebugFlags(): void {
   if (gridMesh) gridMesh.isVisible = debugFlags.enabled;
   playerOutline.isVisible = debugFlags.enabled;
   blockedDebug.setEnabled(debugFlags.enabled);
+  attackDebug.setEnabled(debugFlags.enabled);
+  facingDebug.setEnabled(debugFlags.enabled);
   if (debugFlags.enabled) blockedDebug.update(world, hero.col, hero.row, 18);
+}
+
+/** Удар текущим оружием: подсветка клеток + действие через TurnSystem. */
+function attack(): void {
+  const pattern = ATTACK_PATTERNS[hero.params.weapon];
+  if (!pattern) return;
+  const facing = FACING_BY_POSE[hero.pose];
+  attackCellsCache = attackCells(pattern, hero.col + 1, hero.row + 1, facing);
+  attackUntil = performance.now() + ATTACK_TTL_MS;
+  turnSystem.playerActed({ kind: "attack", pattern }, hero);
 }
 
 // мир занятости: зона футпринта персонажа непроходима для остальных
@@ -119,7 +153,37 @@ for (let i = 0; i < AI_COUNT; i++) {
 }
 applyDebugFlags();
 
+// TurnSystem: действие ГГ → ответы ИИ; смерть снимает с мира и прячет меш
+const brains = new Map<Character, Brain>();
+for (const agent of agents) brains.set(agent.character, agent.brain);
+const turnSystem = new TurnSystem(
+  world,
+  [hero, ...agents.map((a) => a.character)],
+  brains,
+  (character) => ATTACK_PATTERNS[character.params.weapon],
+  {
+    onDeath: (character) => {
+      if (character === hero) heroView.hide();
+      else agents.find((a) => a.character === character)?.view.hide();
+    },
+  },
+);
+
 let followCamera = true;
+/** Упреждение камеры при следовании, клеток впереди. */
+const FOLLOW_LEAD = 2.5;
+/** Последнее направление движения: упреждение держится и на месте. */
+let lastLead = { dcol: 0, drow: 0 };
+
+// схемы управления: pc — WASD/стрелки (d-pad скрыт), mobile — d-pad;
+// переопределение ?controls=pc|mobile
+const controlsParam = new URLSearchParams(window.location.search).get("controls");
+const controlScheme: "pc" | "mobile" =
+  controlsParam === "pc" || controlsParam === "mobile"
+    ? controlsParam
+    : window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window
+      ? "mobile"
+      : "pc";
 
 const controls = new TopDownCameraControls(camera, engine, {
   panSpeed: PAN_SPEED,
@@ -127,22 +191,44 @@ const controls = new TopDownCameraControls(camera, engine, {
   worldSize: WORLD_SIZE,
   viewHeight: VIEW_HEIGHT,
   onManualInput: () => setFollow(false),
+  // стрелки отданы персонажу (pc); перетаскивание отключено пока
+  keyboard: false,
+  drag: false,
 });
 controls.attach(scene);
 
-const dpad = createDirectionPad(document.body, {
-  onDirectionsChange: (dirs) => {
-    heroBrain.setDirections(dirs);
-  },
-  onToggleFollow: () => setFollow(!followCamera),
-});
+let dpad: DirectionPad | undefined;
+if (controlScheme === "mobile") {
+  dpad = createDirectionPad(document.body, {
+    onDirectionsChange: (dirs) => {
+      heroBrain.setDirections(dirs);
+    },
+    onToggleFollow: () => setFollow(!followCamera),
+  });
+}
 
 function setFollow(active: boolean): void {
   followCamera = active;
   controls.setEnabled(active);
-  dpad.setFollowActive(active);
+  dpad?.setFollowActive(active);
 }
 setFollow(true);
+
+// клавиши персонажа (схема pc): WASD + стрелки
+const KEY_DIRECTION: Readonly<Record<string, Direction>> = {
+  KeyW: "up",
+  ArrowUp: "up",
+  KeyS: "down",
+  ArrowDown: "down",
+  KeyA: "left",
+  ArrowLeft: "left",
+  KeyD: "right",
+  ArrowRight: "right",
+};
+const pressedDirections = new Set<Direction>();
+const applyDirectionKeys = (): void => {
+  heroBrain.setDirections(new Set(pressedDirections));
+};
 
 window.addEventListener("keydown", (event) => {
   if (event.code === "KeyP") {
@@ -152,32 +238,72 @@ window.addEventListener("keydown", (event) => {
     setDebugEnabled(!debugFlags.enabled);
     applyDebugFlags();
   }
+  if (event.code === "KeyF") {
+    setFollow(!followCamera);
+  }
+  if (controlScheme === "pc" && event.code in KEY_DIRECTION) {
+    event.preventDefault(); // стрелки не прокручивают страницу
+    const dir = KEY_DIRECTION[event.code];
+    pressedDirections.add(dir);
+    heroBrain.noteTap(dir); // tap внутри кадра не теряется
+    applyDirectionKeys();
+  }
 });
+
+window.addEventListener("keyup", (event) => {
+  if (event.code in KEY_DIRECTION) {
+    pressedDirections.delete(KEY_DIRECTION[event.code]);
+    applyDirectionKeys();
+  }
+});
+
+// атака в capture-фазе: срабатывает раньше bubbling-слушателей и не
+// зависит от их порядка/состояния
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (event.code === "Space") {
+      event.preventDefault();
+      attack();
+    }
+  },
+  true,
+);
 
 engine.runRenderLoop(() => {
   perf.beginFrame();
   const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
 
-  // мир «ждёт» игрока: ИИ делают ход только после действия ГГ;
+  // мир «ждёт» игрока: действие ГГ → ответы ИИ через TurnSystem;
   // views твинят меши и меняют позы каждый кадр
-  const heroActed = heroBrain.update(world, hero, dt);
-  if (heroActed) {
-    for (const agent of agents) {
-      agent.brain.takeTurn(world, agent.character);
-    }
-  }
+  const heroAction = heroBrain.update(dt);
+  if (heroAction) turnSystem.playerActed(heroAction, hero);
   heroView.sync(hero, dt);
   for (const agent of agents) {
     agent.view.sync(agent.character, dt);
   }
   if (blockedDebug.visible) blockedDebug.update(world, hero.col, hero.row, 18);
+  if (attackDebug.visible) {
+    attackDebug.update(performance.now() < attackUntil ? attackCellsCache : []);
+  }
+  if (facingDebug.visible) {
+    const f = FACING_BY_POSE[hero.pose];
+    // клетка ПЕРЕД футпринтом: центр (col+1, row+1) плюс два шага взгляда
+    facingDebug.update([{ col: hero.col + 1 + 2 * f.dcol, row: hero.row + 1 + 2 * f.drow }]);
+  }
   // отладочный контур стоит логически: видно, пересекает ли спрайт границы
   updatePlayerOutline(playerOutline, hero.col, hero.row);
 
   perf.beginPhase("manager");
   if (followCamera) {
-    camera.position.x = followStep(camera.position.x, hero.centerX, dt, CAMERA_FOLLOW_RESPONSE);
-    camera.position.z = followStep(camera.position.z, hero.centerZ, dt, CAMERA_FOLLOW_RESPONSE);
+    // упреждение по направлению движения; когда персонаж стоит — камера
+    // остаётся на месте упреждения и не откатывается назад
+    const lead = stepVector(heroBrain.directions);
+    if (lead.dcol !== 0 || lead.drow !== 0) lastLead = lead;
+    const targetX = hero.centerX + lastLead.dcol * FOLLOW_LEAD;
+    const targetZ = hero.centerZ + lastLead.drow * FOLLOW_LEAD;
+    camera.position.x = followStep(camera.position.x, targetX, dt, CAMERA_FOLLOW_RESPONSE);
+    camera.position.z = followStep(camera.position.z, targetZ, dt, CAMERA_FOLLOW_RESPONSE);
   }
   chunkManager.update(camera.position.x, camera.position.z);
   perf.endPhase("manager");
@@ -213,6 +339,13 @@ window.addEventListener("resize", () => {
   agents,
   heroBrain,
   world,
+  controlScheme,
+  pressedDirections,
+  attackDebug,
+  attack,
+  get attackState(): { cells: number; until: number } {
+    return { cells: attackCellsCache.length, until: attackUntil };
+  },
   camera,
   chunkManager,
   get pose(): PlayerPose {
