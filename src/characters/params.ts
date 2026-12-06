@@ -11,7 +11,8 @@ export type Gender = "male" | "female";
 /** Причёска (если волосы есть). */
 export type HairStyle = "short" | "long" | "bob" | "bun";
 export type Outfit = OutfitItem;
-export type View = "front" | "back" | "side";
+/** side — вид слева (ближняя рука левая); right — отдельный рендер справа. */
+export type View = "front" | "back" | "side" | "right";
 
 export interface CharacterParams {
   /** Форма торса. */
@@ -33,8 +34,18 @@ export interface CharacterParams {
   weapon: WeaponItem;
 }
 
-/** Контур всех частей (контракт стиля AGENTS.md). */
-export const OUTLINE = "#1a1a1a";
+/**
+ * Контур всех частей (контракт стиля AGENTS.md): тёплый тёмно-коричневый,
+ * не чёрный — на приглушённой палитре чистый чёрный даёт «яркую» обводку.
+ */
+export const OUTLINE = "#2b211a";
+
+/**
+ * Единая толщина ВСЕХ обводок и линий (viewBox 64×64).
+ * Правило AGENTS.md: никаких других толщин; мелкие детали (пряжки, боссы,
+ * навершия, кольца кольчуги) — залитые формы без обводки.
+ */
+export const LINE = 1;
 
 /** Приглушённые палитры для случайной сборки. */
 export const SKIN_TONES = ["#e8b48c", "#d9a06f", "#c08552", "#96603c", "#f2d0a4"];
@@ -67,6 +78,6 @@ export function randomCharacterParams(rnd: () => number): CharacterParams {
     hairColor: rnd() < 0.75 ? pick(HAIR_TONES) : null,
     hairStyle: gender === "male" ? "short" : pick(["long", "long", "bob", "bun", "short"]),
     headwear: rnd() < 0.4 ? "none" : pick(["hood", "hat", "helm"] as const),
-    weapon: rnd() < 0.4 ? "none" : pick(["swordShield", "bow", "staff"] as const),
+    weapon: rnd() < 0.4 ? "none" : pick(["swordShield", "sword", "bow", "staff", "spear", "axe"] as const),
   };
 }

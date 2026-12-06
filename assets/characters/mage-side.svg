@@ -1,11 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
-  <path d="M 25 27 C 25 22 30 20 32 20 C 34 20 39 22 39 27 C 41 32 42 38 42 44 C 42 52 37 57 32 57 C 27 57 22 52 22 44 C 22 38 23 32 25 27 Z" fill="#4a5a8c" stroke="#1a1a1a" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M 28 21 L 32 29 L 36 21" fill="none" stroke="#7c8cc0" stroke-width="3"/>
-  <rect x="23.307692307692307" y="44" width="17.384615384615383" height="5" fill="#6a4a2a" stroke="#1a1a1a" stroke-width="2"/>
-    <circle cx="21.307692307692307" cy="46" r="2.5" fill="#e8b48c" stroke="#1a1a1a" stroke-width="1.5"/>
-    <circle cx="32" cy="15" r="11" fill="#e8b48c" stroke="#1a1a1a" stroke-width="3"/>
-  <path d="M 23 15.5 h 3" stroke="#1a1a1a" stroke-width="2"/>
-  <circle cx="24.5" cy="18" r="1.2" fill="#1a1a1a"/>
-  <clipPath id="ch-head"><circle cx="32" cy="15" r="11" fill="#000000" stroke="#1a1a1a" stroke-width="3"/></clipPath>
+  <circle cx="21.307692307692307" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
+    <path d="M 25 27 C 25 22 30 20 32 20 C 34 20 39 22 39 27 C 41 32 42 38 42 44 C 42 52 37 57 32 57 C 27 57 22 52 22 44 C 22 38 23 32 25 27 Z" fill="#4a5a8c" stroke="#2b211a" stroke-width="1" stroke-linejoin="round"/>
+  <clipPath id="ch-tshade"><path d="M 25 27 C 25 22 30 20 32 20 C 34 20 39 22 39 27 C 41 32 42 38 42 44 C 42 52 37 57 32 57 C 27 57 22 52 22 44 C 22 38 23 32 25 27 Z"/></clipPath>
+  <g clip-path="url(#ch-tshade)"><rect x="14" y="47" width="36" height="12" fill="#354165"/></g>
+    <path d="M 28 21 L 32 29 L 36 21 L 34 21 L 32 25 L 30 21 Z" fill="#7c8cc0"/>
+  <rect x="23.307692307692307" y="44" width="17.384615384615383" height="5" fill="#6a4a2a" stroke="#2b211a" stroke-width="1"/>
+<rect x="30.5" y="45" width="3" height="3" fill="#7c8cc0"/>
+    <circle cx="32" cy="15" r="11" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
+  <path d="M 23 15.5 h 3" stroke="#2b211a" stroke-width="1"/>
+  <circle cx="24.5" cy="18" r="1.2" fill="#2b211a"/>
+  <clipPath id="ch-head"><circle cx="32" cy="15" r="11" fill="#000000" stroke="#2b211a" stroke-width="1"/></clipPath>
   <g clip-path="url(#ch-head)"><rect x="18" y="2" width="28" height="10" fill="#7a5230"/><rect x="33" y="3" width="11" height="24" fill="#7a5230"/></g>
+    <circle cx="42.69230769230769" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
 </svg>

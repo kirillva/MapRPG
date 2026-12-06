@@ -1,4 +1,4 @@
-/** Пустой элемент для id "none": все виды ничего не рисуют. */
+/** Пустой элемент для id "none": ничего не рисует; кисти даёт композиция. */
 import type { CharacterParams } from "../params";
 import type { BodyMetrics } from "../metrics";
 import { ItemBase } from "./base";

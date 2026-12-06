@@ -1,10 +1,11 @@
 /**
  * Растеризация SVG-персонажа в игровые спрайты public/player/.
  *
- * Ракурсы игры: front / back / left / right. Из SVG-генератора берутся
- * front / back / side (лицом влево); player-left = side, player-right =
- * зеркало side. Диагонали движения мапятся на эти четыре ракурса правилом
- * «вертикаль приоритетнее» (см. poseForStep в src/game/player.ts).
+ * Ракурсы игры: front / back / left / right — все четыре берутся из SVG
+ * напрямую (right — отдельный анатомический рендер, не зеркало side:
+ * окклюзия оружия справа отличается). Диагонали движения мапятся на эти
+ * четыре ракурса правилом «вертикаль приоритетнее» (см. poseForStep в
+ * src/game/player.ts).
  *
  * Запуск: npx tsx scripts/raster-player.ts <variant> [--size=256]
  * Пример: npx tsx scripts/raster-player.ts town
@@ -37,32 +38,16 @@ const size = Number(flags.get("size") ?? 256);
 const SRC = resolve(process.cwd(), "assets", "characters");
 const OUT = resolve(process.cwd(), "public", "player");
 
-function raster(view: "front" | "back" | "side"): PNG {
+function raster(view: "front" | "back" | "side" | "right"): PNG {
   const svg = readFileSync(resolve(SRC, `${variant}-${view}.svg`), "utf8");
   return PNG.sync.read(new Resvg(svg, { fitTo: { mode: "width", value: size } }).render().asPng());
 }
 
-function mirror(src: PNG): PNG {
-  const out = new PNG({ width: src.width, height: src.height });
-  for (let y = 0; y < src.height; y++) {
-    for (let x = 0; x < src.width; x++) {
-      const from = (y * src.width + x) * 4;
-      const to = (y * src.width + (src.width - 1 - x)) * 4;
-      out.data[to] = src.data[from];
-      out.data[to + 1] = src.data[from + 1];
-      out.data[to + 2] = src.data[from + 2];
-      out.data[to + 3] = src.data[from + 3];
-    }
-  }
-  return out;
-}
-
-const side = raster("side");
 const poses: Record<string, PNG> = {
   front: raster("front"),
   back: raster("back"),
-  left: side,
-  right: mirror(side),
+  left: raster("side"),
+  right: raster("right"),
 };
 
 for (const [pose, png] of Object.entries(poses)) {

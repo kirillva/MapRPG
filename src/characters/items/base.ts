@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Базовый класс всех элементов одежды/убора/оружия.
  *
  * Контракт: по одному методу рендера на вид (renderFront/renderBack/
@@ -6,9 +6,9 @@
  * переопределён. Общее для элементов — protected-хелперы (пояс, клипы,
  * зеркало); общее внутри элемента — приватные функции производного класса.
  */
-import { OUTLINE, type CharacterParams } from "../params";
+import { LINE, OUTLINE, type CharacterParams } from "../params";
 import { CX, type BodyMetrics } from "../metrics";
-import type { ItemKind, ItemLayer, ItemPalette } from "./types";
+import type { ItemKind, ItemLayer, ItemPalette, ItemPart } from "./types";
 
 export abstract class ItemBase {
   abstract readonly kind: ItemKind;
@@ -36,13 +36,16 @@ export abstract class ItemBase {
 
   // ---- общие принципы привязки к телу ----
 
-  protected layer(z: ItemLayer["z"], svg: string): ItemLayer[] {
-    return svg.trim() === "" ? [] : [{ z, svg }];
+  protected layer(part: ItemPart, svg: string): ItemLayer[] {
+    return svg.trim() === "" ? [] : [{ part, svg }];
   }
 
   protected belt(c: ItemPalette, m: BodyMetrics): string {
     const w = m.torso.halfAt(m.torso.hipY + 2) * 2 - 2;
-    return `<rect x="${CX - w / 2}" y="${m.torso.hipY}" width="${w}" height="5" fill="${c.accent}" stroke="${OUTLINE}" stroke-width="2"/>`;
+    const band = `<rect x="${CX - w / 2}" y="${m.torso.hipY}" width="${w}" height="5" fill="${c.accent}" stroke="${OUTLINE}" stroke-width="${LINE}"/>`;
+    // пряжка — залитая форма без обводки (мелкая деталь)
+    const buckle = `<rect x="${CX - 1.5}" y="${m.torso.hipY + 1}" width="3" height="3" fill="${c.secondary}"/>`;
+    return `${band}\n${buckle}`;
   }
 
   protected torsoClip(uid: string, m: BodyMetrics, inner: string): string {
@@ -54,8 +57,8 @@ export abstract class ItemBase {
     return `<clipPath id="${uid}-hw">${m.head.contour("#000000")}</clipPath><g clip-path="url(#${uid}-hw)">${rect}</g>`;
   }
 
-  /** Правый вид — зеркало левого (как игровой спрайт). */
+  /** Правый вид — зеркало левого (part-ы сохраняются, порядок задаёт VIEW_ORDER). */
   protected mirror(layers: ItemLayer[]): ItemLayer[] {
-    return layers.map((l) => ({ z: l.z, svg: `<g transform="translate(64 0) scale(-1 1)">${l.svg}</g>` }));
+    return layers.map((l) => ({ part: l.part, svg: `<g transform="translate(64 0) scale(-1 1)">${l.svg}</g>` }));
   }
 }

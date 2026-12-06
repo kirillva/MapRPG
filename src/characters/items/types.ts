@@ -8,7 +8,7 @@ export type ItemKind = "outfit" | "headwear" | "weapon";
 /** id элементов (значения параметров персонажа). */
 export type OutfitItem = "none" | "armor" | "robe" | "tunic" | "chainmail";
 export type HeadwearItem = "none" | "hood" | "hat" | "helm";
-export type WeaponItem = "none" | "swordShield" | "bow" | "staff";
+export type WeaponItem = "none" | "swordShield" | "sword" | "bow" | "staff" | "spear" | "axe";
 
 /** Характеристики элемента; колонки CSV. */
 export interface ItemStats {
@@ -25,11 +25,20 @@ export interface ItemPalette {
 }
 
 /**
- * Слой, нарисованный элементом для вида; z — место в порядке сборки:
- * behind-body (за торсом) → torso → body (поверх торса) → behind-head →
- * head → front (над головой/перед всем).
+ * Именованная часть z-стека: элемент говорит, КАКУЮ кучу он рисует
+ * (оружие/руки в левой-правой руке, одежда, убор), а порядок от переднего
+ * плана к заднему задаёт композиция на каждый вид (VIEW_ORDER).
  */
+export type ItemPart =
+  | "weaponL"
+  | "weaponR"
+  | "handL"
+  | "handR"
+  | "outfit"
+  | "headwearBack"
+  | "headwear";
+
 export interface ItemLayer {
-  z: "behind-body" | "body" | "behind-head" | "front";
+  part: ItemPart;
   svg: string;
 }

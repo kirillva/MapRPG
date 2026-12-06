@@ -13,20 +13,21 @@ export class Robe extends ItemBase {
   }
 
   private dress(m: BodyMetrics, c: ItemPalette, withCollar: boolean): string {
+    // воротник — залитая лента (не линия), как цветовые массы в референсах
     const collar = withCollar
-      ? `<path d="M ${m.torso.shoulderL.x + 3} ${m.torso.topY + 1} L ${CX} ${m.torso.topY + 9} L ${m.torso.shoulderR.x - 3} ${m.torso.topY + 1}" fill="none" stroke="${c.secondary}" stroke-width="3"/>`
+      ? `<path d="M ${m.torso.shoulderL.x + 3} ${m.torso.topY + 1} L ${CX} ${m.torso.topY + 9} L ${m.torso.shoulderR.x - 3} ${m.torso.topY + 1} L ${m.torso.shoulderR.x - 5} ${m.torso.topY + 1} L ${CX} ${m.torso.topY + 5} L ${m.torso.shoulderL.x + 5} ${m.torso.topY + 1} Z" fill="${c.secondary}"/>`
       : "";
     return [collar, this.belt(c, m)].filter(Boolean).join("\n  ");
   }
 
   renderFront(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
-    return this.layer("body", this.dress(m, c, true));
+    return this.layer("outfit", this.dress(m, c, true));
   }
   renderBack(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
-    return this.layer("body", this.dress(m, c, false));
+    return this.layer("outfit", this.dress(m, c, false));
   }
   renderLeft(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
-    return this.layer("body", this.dress(m, c, true));
+    return this.layer("outfit", this.dress(m, c, true));
   }
   renderRight(p: CharacterParams, m: BodyMetrics, uid: string, c: ItemPalette): ItemLayer[] {
     return this.mirror(this.renderLeft(p, m, uid, c));

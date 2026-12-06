@@ -27,19 +27,19 @@ const seed = Number(flags.get("seed") ?? 20261205);
 const rnd = mulberry32(seed);
 const params: CharacterParams[] = Array.from({ length: count }, () => randomCharacterParams(rnd));
 
-/** Ракурсы в игровом порядке; right — зеркало side через CSS. */
+/** Ракурсы в игровом порядке; right — отдельный рендер (не CSS-зеркало). */
 const VIEWS = [
   { view: "front", label: "front", cls: "" },
   { view: "back", label: "back", cls: "" },
   { view: "side", label: "left", cls: "" },
-  { view: "side", label: "right", cls: "mirror" },
+  { view: "right", label: "right", cls: "" },
 ] as const;
 
 const columns = params
   .map((p, i) => {
     const views = VIEWS.map(
       ({ view, label, cls }) =>
-        `<div class="view ${cls}">${characterSvg(p, view, { uid: `c${i}-${label}`, size: 88, catalog: CATALOG })}<span>${label}</span></div>`,
+        `<div class="view ${cls}">${characterSvg(p, view, { uid: `c${i}-${label}`, size: 176, catalog: CATALOG })}<span>${label}</span></div>`,
     ).join("");
     const caption = [
       `#${i + 1}`,
@@ -62,13 +62,13 @@ const html = `<!doctype html>
 <title>Случайные персонажи</title>
 <style>
   body { margin: 0; background: #2a2622; color: #e8e0d0; font: 12px/1.4 monospace; }
-  main { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px; align-items: flex-start; }
-  figure { margin: 0; background: #3a352e; border-radius: 6px; padding: 8px; }
-  .views { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+  main { display: flex; flex-wrap: wrap; gap: 14px; padding: 20px; align-items: flex-start; }
+  figure { margin: 0; background: #3a352e; border-radius: 6px; padding: 10px; }
+  .views { display: flex; flex-direction: column; gap: 6px; align-items: center; }
   .view { display: flex; flex-direction: column; align-items: center; }
-  .view span { color: #9a8f7a; font-size: 10px; }
+  .view span { color: #9a8f7a; font-size: 11px; }
   .mirror svg { transform: scaleX(-1); }
-  figcaption { margin-top: 6px; max-width: 96px; text-align: center; }
+  figcaption { margin-top: 8px; max-width: 176px; text-align: center; font-size: 12px; }
 </style>
 </head>
 <body>

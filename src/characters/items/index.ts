@@ -16,13 +16,24 @@ import { Hood } from "./hood";
 import { Hat } from "./hat";
 import { Helm } from "./helm";
 import { SwordShield } from "./swordShield";
+import { Sword } from "./sword";
 import { Bow } from "./bow";
 import { Staff } from "./staff";
+import { Spear } from "./spear";
+import { Axe } from "./axe";
 
 /** Константы id по kind. */
 export const OUTFIT_IDS = { NONE: "none", ARMOR: "armor", ROBE: "robe", TUNIC: "tunic", CHAINMAIL: "chainmail" } as const;
 export const HEADWEAR_IDS = { NONE: "none", HOOD: "hood", HAT: "hat", HELM: "helm" } as const;
-export const WEAPON_IDS = { NONE: "none", SWORD_SHIELD: "swordShield", BOW: "bow", STAFF: "staff" } as const;
+export const WEAPON_IDS = {
+  NONE: "none",
+  SWORD_SHIELD: "swordShield",
+  SWORD: "sword",
+  BOW: "bow",
+  STAFF: "staff",
+  SPEAR: "spear",
+  AXE: "axe",
+} as const;
 
 /** Зарегистрированные элементы (экземпляры базового класса). */
 export const VISUALS: {
@@ -38,7 +49,15 @@ export const VISUALS: {
     chainmail: new Chainmail(),
   },
   headwear: { none: new NoneItem(), hood: new Hood(), hat: new Hat(), helm: new Helm() },
-  weapon: { none: new NoneItem(), swordShield: new SwordShield(), bow: new Bow(), staff: new Staff() },
+  weapon: {
+    none: new NoneItem(),
+    swordShield: new SwordShield(),
+    sword: new Sword(),
+    bow: new Bow(),
+    staff: new Staff(),
+    spear: new Spear(),
+    axe: new Axe(),
+  },
 };
 
 export function defaultStats(): ItemStats {

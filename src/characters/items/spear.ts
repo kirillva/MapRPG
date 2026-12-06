@@ -1,0 +1,56 @@
+/** Копьё: длинное древко + leaf-клинок по оси древка + булав на затыльнике. */
+import { LINE, OUTLINE, type CharacterParams } from "../params";
+import type { BodyMetrics } from "../metrics";
+import { ItemBase } from "./base";
+import type { ItemLayer, ItemPalette } from "./types";
+
+export class Spear extends ItemBase {
+  override readonly kind = "weapon";
+  override readonly colors: ItemPalette = { primary: "#b8bec6", secondary: "#6a4a2a", accent: "#4a4a52" };
+
+  private shaft(m: BodyMetrics): { x1: number; y1: number; x2: number; y2: number; len: number; ang: number } {
+    const h = m.view === "side" ? m.torso.nearHand : m.torso.handRight;
+    const x1 = h.x + 2;
+    const y1 = h.y + 10;
+    const x2 = h.x - 2;
+    const y2 = h.y - 26;
+    return {
+      x1,
+      y1,
+      x2,
+      y2,
+      len: Math.hypot(x2 - x1, y2 - y1),
+      ang: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI,
+    };
+  }
+
+  private spear(m: BodyMetrics, c: ItemPalette): ItemLayer[] {
+    const s = this.shaft(m);
+    const w = 2;
+    return [
+      ...this.layer(
+        "weaponR",
+        [
+          `<rect x="${s.x1}" y="${s.y1 - w / 2}" width="${s.len}" height="${w}" rx="${w / 2}" fill="${c.secondary}" stroke="${OUTLINE}" stroke-width="${LINE}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
+          `<g transform="rotate(${s.ang} ${s.x2} ${s.y2})">
+  <path d="M ${s.x2} ${s.y2 - 7} L ${s.x2 + 2} ${s.y2} L ${s.x2} ${s.y2 + 4} L ${s.x2 - 2} ${s.y2} Z" fill="${c.primary}" stroke="${OUTLINE}" stroke-width="${LINE}"/>
+</g>`,
+          `<circle cx="${s.x1}" cy="${s.y1}" r="1.2" fill="${c.accent}"/>`,
+        ].join("\n  "),
+      ),
+    ];
+  }
+
+  renderFront(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
+    return this.spear(m, c);
+  }
+  renderBack(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
+    return this.spear(m, c);
+  }
+  renderLeft(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
+    return this.spear(m, c);
+  }
+  renderRight(p: CharacterParams, m: BodyMetrics, uid: string, c: ItemPalette): ItemLayer[] {
+    return this.mirror(this.renderLeft(p, m, uid, c));
+  }
+}

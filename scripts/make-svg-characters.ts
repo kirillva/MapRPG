@@ -66,7 +66,7 @@ const PRESETS: Record<string, CharacterParams> = {
 mkdirSync(OUT_SRC, { recursive: true });
 
 for (const [name, params] of Object.entries(PRESETS)) {
-  for (const view of ["front", "back", "side"] as const) {
+  for (const view of ["front", "back", "side", "right"] as const) {
     writeFileSync(resolve(OUT_SRC, `${name}-${view}.svg`), characterSvg(params, view, { catalog: CATALOG }));
     console.log(`${name}-${view}.svg`);
   }

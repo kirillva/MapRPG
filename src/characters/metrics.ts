@@ -5,7 +5,7 @@
  * якоря (плечи, линия пояса, контур головы, кисти) и мелкие относительные
  * офсеты — абсолютных координат в предметах быть не должно (правило AGENTS.md).
  */
-import { OUTLINE, type CharacterParams, type HeadShape, type TorsoShape, type View } from "./params";
+import { LINE, OUTLINE, type CharacterParams, type HeadShape, type TorsoShape, type View } from "./params";
 
 export interface Point {
   x: number;
@@ -51,7 +51,7 @@ export function torsoPath(shape: TorsoShape, view: View): string {
 export function headContour(shape: HeadShape, fill: string, scale = 1): string {
   const rx = HEAD_RX[shape] * scale;
   const ry = HEAD.ry * scale;
-  const style = `fill="${fill}" stroke="${OUTLINE}" stroke-width="3"`;
+  const style = `fill="${fill}" stroke="${OUTLINE}" stroke-width="${LINE}"`;
   switch (shape) {
     case "round":
       return `<circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${rx}" ${style}/>`;
@@ -69,8 +69,14 @@ export interface TorsoMetrics {
   bottomY: number;
   shoulderL: Point;
   shoulderR: Point;
-  /** Кисти: front/back — две, side — одна видимая. */
+  /** Правая кисть персонажа (не экрана!): front — у зрителя слева. */
+  handRight: Point;
+  /** Левая кисть персонажа. */
+  handLeft: Point;
+  /** Кисти для отрисовки кружков: front/back — обе, side — видимая. */
   hands: readonly Point[];
+  /** Видимая кисть в профиль (передний край силуэта). */
+  nearHand: Point;
   handRadius: number;
   /** Ширина силуэта на высоте y. */
   halfAt(y: number): number;
@@ -95,7 +101,9 @@ export interface BodyMetrics {
 
 /** Якоря тела для формы и вида; считается один раз на персонажа/вид. */
 export function bodyMetrics(p: CharacterParams, view: View): BodyMetrics {
-  const [hs, hm] = view === "side" ? SIDE_HALVES[p.torso] : FRONT_HALVES[p.torso];
+  // right — профиль, зеркальный по смыслу: геометрия как у side
+  const v = view === "right" ? "side" : view;
+  const [hs, hm] = v === "side" ? SIDE_HALVES[p.torso] : FRONT_HALVES[p.torso];
 
   const halfAt = (y: number): number => {
     if (y <= TORSO.shoulderY) return hs;
@@ -105,19 +113,27 @@ export function bodyMetrics(p: CharacterParams, view: View): BodyMetrics {
     return hm - (2 * (y - TORSO.hipY)) / (TORSO.bottomY - TORSO.hipY);
   };
 
-  const handL: Point = { x: CX - halfAt(HAND.y) - 1, y: HAND.y };
-  const handR: Point = { x: CX + halfAt(HAND.y) + 1, y: HAND.y };
+  // Кисти персонажа: в front-виде правая рука персонажа у зрителя слева,
+  // в back — наоборот; в профиль видна только ближняя кисть.
+  const viewerLeft: Point = { x: CX - halfAt(HAND.y) - 1, y: HAND.y };
+  const viewerRight: Point = { x: CX + halfAt(HAND.y) + 1, y: HAND.y };
+  const handRight = v === "back" ? viewerRight : viewerLeft;
+  const handLeft = v === "back" ? viewerLeft : viewerRight;
+  const nearHand = viewerLeft;
 
   return {
-    view,
+    view: v,
     torso: {
       ...TORSO,
       shoulderL: { x: CX - hs, y: TORSO.shoulderY },
       shoulderR: { x: CX + hs, y: TORSO.shoulderY },
-      hands: view === "side" ? [handL] : [handL, handR],
+      handRight,
+      handLeft,
+      hands: v === "side" ? [nearHand] : [handRight, handLeft],
+      nearHand,
       handRadius: HAND.r,
       halfAt,
-      outline: torsoPath(p.torso, view),
+      outline: torsoPath(p.torso, v),
     },
     head: {
       ...HEAD,
