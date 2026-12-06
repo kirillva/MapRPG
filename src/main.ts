@@ -17,21 +17,26 @@ import { createHud } from "./debug/hud";
 import { PerfMonitor, createPerfPanel, sceneGeometryBytes } from "./debug/perf";
 import {
   PLAYER_FOOTPRINT,
-  PLAYER_STEP_INTERVAL,
-  Player,
-  createPlayerMesh,
   createPlayerOutline,
-  poseForStep,
-  setPlayerPose,
-  stepMeshPosition,
-  stepVector,
   updatePlayerOutline,
   type PlayerPose,
 } from "./game/player";
+import { GRID_NAME } from "./debug/grid";
+import { debugFlags, setDebugEnabled } from "./debug/flags";
+import { Character } from "./game/character/Character";
+import { CharacterView } from "./game/character/CharacterView";
+import { CharacterWorld } from "./game/character/CharacterWorld";
+import { BlockedCellsDebug } from "./game/character/BlockedCellsDebug";
+import { PlayerBrain } from "./game/character/PlayerBrain";
+import { WanderBrain } from "./game/character/ai/WanderBrain";
+import type { AIBrain } from "./game/character/ai/AIBrain";
+import { randomCharacterParams } from "./characters/params";
+import { mulberry32 } from "./map/generate";
+import { currentCatalog, initCharacterRuntime, loadParams } from "./characters/runtime";
 import { initMapDb } from "./map/mapDb";
 import { SQL_WASM_URL } from "./map/wasmAsset";
 import { createScene } from "./scene";
-import { createDirectionPad, type Direction } from "./ui/dpad";
+import { createDirectionPad } from "./ui/dpad";
 
 const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement | null;
 if (!canvas) {
@@ -57,19 +62,64 @@ const sceneInstrumentation = new SceneInstrumentation(scene);
 
 const chunkManager = new ChunkManager({ scene, loadChunk: createDbChunkLoader() });
 
-// ---- персонаж и управление ----
+// ---- персонажи и управление ----
+// каталог предметов (цвета/stats) и растры поз — до первых текстур
+await initCharacterRuntime();
+const catalog = currentCatalog();
+
 // старт по центру карты: центр футпринта (col + FOOTPRINT/2) попадает в центр клетки
 const playerStart = WORLD_SIZE / 2 - Math.floor(PLAYER_FOOTPRINT / 2);
-const player = new Player(playerStart, playerStart);
-const playerMesh = createPlayerMesh(scene);
+// ГГ — персонаж из сохранённых настроек редактора
+const hero = new Character("hero", playerStart, playerStart, loadParams(), catalog);
+const heroBrain = new PlayerBrain();
+const heroView = new CharacterView(scene, hero, "player");
 const playerOutline = createPlayerOutline(scene);
-let outlineVisible = true;
-let currentPose: PlayerPose = "front";
-setPlayerPose(playerMesh, currentPose);
+
+// отладка: подсветка занятых зон (единый флаг debugFlags, клавиша O)
+const blockedDebug = new BlockedCellsDebug(scene);
+const gridMesh = scene.getMeshByName(GRID_NAME);
+
+function applyDebugFlags(): void {
+  if (gridMesh) gridMesh.isVisible = debugFlags.enabled;
+  playerOutline.isVisible = debugFlags.enabled;
+  blockedDebug.setEnabled(debugFlags.enabled);
+  if (debugFlags.enabled) blockedDebug.update(world, hero.col, hero.row, 18);
+}
+
+// мир занятости: зона футпринта персонажа непроходима для остальных
+const world = new CharacterWorld();
+world.add(hero);
+
+// ИИ-персонажи: блуждание, случайная внешность (seeded).
+// Спавн решёткой с шагом 8: зоны 3×3 не пересекаются и оставляют проходы,
+// по которым может ходить игрок.
+const AI_COUNT = 100;
+const SPOT_STEP = 8;
+const spots: { col: number; row: number }[] = [];
+for (let gy = 0; gy < 11 && spots.length < AI_COUNT; gy++) {
+  for (let gx = 0; gx < 11 && spots.length < AI_COUNT; gx++) {
+    const col = playerStart + (gx - 5) * SPOT_STEP;
+    const row = playerStart + (gy - 5) * SPOT_STEP;
+    if (col === playerStart && row === playerStart) continue; // клетка ГГ
+    spots.push({ col, row });
+  }
+}
+const agents: { brain: AIBrain; view: CharacterView; character: Character }[] = [];
+for (let i = 0; i < AI_COUNT; i++) {
+  const rnd = mulberry32(5000 + i);
+  const params = randomCharacterParams(rnd);
+  const { col, row } = spots[i];
+  const character = new Character(`ai${i}`, col, row, params, catalog);
+  agents.push({
+    brain: new WanderBrain(7000 + i),
+    view: new CharacterView(scene, character, `ai${i}`),
+    character,
+  });
+  world.add(character);
+}
+applyDebugFlags();
 
 let followCamera = true;
-let activeDirections: ReadonlySet<Direction> = new Set();
-let stepCooldown = 0;
 
 const controls = new TopDownCameraControls(camera, engine, {
   panSpeed: PAN_SPEED,
@@ -82,7 +132,7 @@ controls.attach(scene);
 
 const dpad = createDirectionPad(document.body, {
   onDirectionsChange: (dirs) => {
-    activeDirections = dirs;
+    heroBrain.setDirections(dirs);
   },
   onToggleFollow: () => setFollow(!followCamera),
 });
@@ -99,8 +149,8 @@ window.addEventListener("keydown", (event) => {
     perfPanel.toggle();
   }
   if (event.code === "KeyO") {
-    outlineVisible = !outlineVisible;
-    playerOutline.isVisible = outlineVisible;
+    setDebugEnabled(!debugFlags.enabled);
+    applyDebugFlags();
   }
 });
 
@@ -108,31 +158,26 @@ engine.runRenderLoop(() => {
   perf.beginFrame();
   const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
 
-  // персонаж: пошаговое движение чётко по клеткам при зажатом направлении
-  if (activeDirections.size > 0) {
-    stepCooldown -= dt;
-    if (stepCooldown <= 0) {
-      const step = stepVector(activeDirections);
-      if (step.dcol !== 0 || step.drow !== 0) {
-        player.step(step.dcol, step.drow);
-        currentPose = poseForStep(step.dcol, step.drow);
-        setPlayerPose(playerMesh, currentPose);
-      }
-      stepCooldown = PLAYER_STEP_INTERVAL;
+  // мир «ждёт» игрока: ИИ делают ход только после действия ГГ;
+  // views твинят меши и меняют позы каждый кадр
+  const heroActed = heroBrain.update(world, hero, dt);
+  if (heroActed) {
+    for (const agent of agents) {
+      agent.brain.takeTurn(world, agent.character);
     }
-  } else {
-    // отпускание кнопки: следующий шаг — сразу при нажатии
-    stepCooldown = 0;
   }
-  // меш плавно догоняет целевую клетку (твин клетки-в-клетку)
-  stepMeshPosition(playerMesh, player.col, player.row, dt);
+  heroView.sync(hero, dt);
+  for (const agent of agents) {
+    agent.view.sync(agent.character, dt);
+  }
+  if (blockedDebug.visible) blockedDebug.update(world, hero.col, hero.row, 18);
   // отладочный контур стоит логически: видно, пересекает ли спрайт границы
-  updatePlayerOutline(playerOutline, player.col, player.row);
+  updatePlayerOutline(playerOutline, hero.col, hero.row);
 
   perf.beginPhase("manager");
   if (followCamera) {
-    camera.position.x = followStep(camera.position.x, player.centerX, dt, CAMERA_FOLLOW_RESPONSE);
-    camera.position.z = followStep(camera.position.z, player.centerZ, dt, CAMERA_FOLLOW_RESPONSE);
+    camera.position.x = followStep(camera.position.x, hero.centerX, dt, CAMERA_FOLLOW_RESPONSE);
+    camera.position.z = followStep(camera.position.z, hero.centerZ, dt, CAMERA_FOLLOW_RESPONSE);
   }
   chunkManager.update(camera.position.x, camera.position.z);
   perf.endPhase("manager");
@@ -164,10 +209,13 @@ window.addEventListener("resize", () => {
 
 // отладочный хук для e2e-проверок и консоли браузера
 (window as unknown as { __mapmove?: unknown }).__mapmove = {
-  player,
+  hero,
+  agents,
+  heroBrain,
+  world,
   camera,
   chunkManager,
   get pose(): PlayerPose {
-    return currentPose;
+    return hero.pose;
   },
 };

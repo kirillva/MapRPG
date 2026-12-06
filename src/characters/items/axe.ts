@@ -26,7 +26,7 @@ export class Axe extends ItemBase {
   }
 
   private single(hand: { x: number; y: number }, c: ItemPalette): ItemLayer[] {
-    return this.layer("weaponR", this.axe(hand, c));
+    return this.layer("weaponRight", this.axe(hand, c));
   }
 
   renderFront(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {

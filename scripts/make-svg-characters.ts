@@ -27,6 +27,7 @@ const PRESETS: Record<string, CharacterParams> = {
     hairStyle: "short",
     headwear: "none",
     weapon: "none",
+    shield: "none",
   },
   defender: {
     torso: "standard",
@@ -37,7 +38,8 @@ const PRESETS: Record<string, CharacterParams> = {
     hairColor: "#7a5230",
     hairStyle: "short",
     headwear: "none",
-    weapon: "none",
+    weapon: "sword",
+    shield: "shield",
   },
   mage: {
     torso: "standard",
@@ -48,7 +50,8 @@ const PRESETS: Record<string, CharacterParams> = {
     hairColor: "#7a5230",
     hairStyle: "short",
     headwear: "none",
-    weapon: "none",
+    weapon: "staff",
+    shield: "none",
   },
   town: {
     torso: "standard",
@@ -60,6 +63,7 @@ const PRESETS: Record<string, CharacterParams> = {
     hairStyle: "short",
     headwear: "none",
     weapon: "none",
+    shield: "none",
   },
 };
 

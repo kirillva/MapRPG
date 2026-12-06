@@ -50,6 +50,7 @@ const columns = params
       p.hairColor ? `волосы ${p.hairStyle} ${p.hairColor}` : "без волос",
       `убор ${p.headwear}`,
       `оружие ${p.weapon}`,
+      `щит ${p.shield}`,
     ].join(" · ");
     return `<figure><div class="views">${views}</div><figcaption>${caption}</figcaption></figure>`;
   })

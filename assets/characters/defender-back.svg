@@ -1,5 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
-  <circle cx="17.307692307692307" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
+  <ellipse cx="17.307692307692307" cy="46" rx="6.5" ry="8" fill="#6a4a2a" stroke="#2b211a" stroke-width="1"/>
+    <path d="M 44.94230769230769 24 L 46.69230769230769 19 L 48.44230769230769 24 L 48.44230769230769 41 L 44.94230769230769 41 Z" fill="#b8bec6" stroke="#2b211a" stroke-width="1"/>
+  <rect x="46.19230769230769" y="25" width="1" height="15" fill="#93989e"/>
+  <rect x="42.69230769230769" y="40.5" width="8" height="2" fill="#8a3a3a" stroke="#2b211a" stroke-width="1"/>
+  <rect x="45.69230769230769" y="42.5" width="2" height="4.5" fill="#6a4a2a" stroke="#2b211a" stroke-width="1"/>
+  <rect x="45.69230769230769" y="43.4" width="2" height="0.8" fill="#5a3f24"/>
+  <rect x="45.69230769230769" y="44.8" width="2" height="0.8" fill="#5a3f24"/>
+  <circle cx="46.69230769230769" cy="47.5" r="1.5" fill="#8a3a3a"/>
+    <circle cx="17.307692307692307" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
     <circle cx="46.69230769230769" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
     <path d="M 21 27 C 21 22 26 20 32 20 C 38 20 43 22 43 27 C 45 32 46 38 46 44 C 46 52 40 57 32 57 C 24 57 18 52 18 44 C 18 38 19 32 21 27 Z" fill="#9aa0a6" stroke="#2b211a" stroke-width="1" stroke-linejoin="round"/>
   <clipPath id="ch-tshade"><path d="M 21 27 C 21 22 26 20 32 20 C 38 20 43 22 43 27 C 45 32 46 38 46 44 C 46 52 40 57 32 57 C 24 57 18 52 18 44 C 18 38 19 32 21 27 Z"/></clipPath>

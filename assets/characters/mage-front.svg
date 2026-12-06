@@ -14,4 +14,6 @@
   <g clip-path="url(#ch-head)"><rect x="18" y="2" width="28" height="10" fill="#7a5230"/></g>
     <circle cx="46.69230769230769" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
     <circle cx="17.307692307692307" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
+    <rect x="18.807692307692307" y="52.5" width="44.22951503238533" height="3" rx="1.5" fill="#6a4a2a" stroke="#2b211a" stroke-width="1" transform="rotate(-95.83949231151746 18.807692307692307 54)"/>
+  <circle cx="14.307692307692307" cy="9" r="2.6" fill="#3f6472" stroke="#2b211a" stroke-width="1"/>
 </svg>

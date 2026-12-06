@@ -29,7 +29,7 @@ export class Spear extends ItemBase {
     const w = 2;
     return [
       ...this.layer(
-        "weaponR",
+        "weaponRight",
         [
           `<rect x="${s.x1}" y="${s.y1 - w / 2}" width="${s.len}" height="${w}" rx="${w / 2}" fill="${c.secondary}" stroke="${OUTLINE}" stroke-width="${LINE}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
           `<g transform="rotate(${s.ang} ${s.x2} ${s.y2})">

@@ -3,12 +3,15 @@
  * слои рендера. Единый контракт визуалов — базовый класс ItemBase.
  */
 
-export type ItemKind = "outfit" | "headwear" | "weapon";
+export type ItemKind = "outfit" | "headwear" | "weapon" | "shield";
 
 /** id элементов (значения параметров персонажа). */
 export type OutfitItem = "none" | "armor" | "robe" | "tunic" | "chainmail";
 export type HeadwearItem = "none" | "hood" | "hat" | "helm";
-export type WeaponItem = "none" | "swordShield" | "sword" | "bow" | "staff" | "spear" | "axe";
+/** Слот оружия (правая рука). */
+export type WeaponItem = "none" | "sword" | "bow" | "staff" | "spear" | "axe";
+/** Слот щита (левая рука). */
+export type ShieldItem = "none" | "shield";
 
 /** Характеристики элемента; колонки CSV. */
 export interface ItemStats {
@@ -30,10 +33,10 @@ export interface ItemPalette {
  * плана к заднему задаёт композиция на каждый вид (VIEW_ORDER).
  */
 export type ItemPart =
-  | "weaponL"
-  | "weaponR"
-  | "handL"
-  | "handR"
+  | "weaponLeft"
+  | "weaponRight"
+  | "handLeft"
+  | "handRight"
   | "outfit"
   | "headwearBack"
   | "headwear";

@@ -1,4 +1,4 @@
-/** Лук: дуга + струна в ЛЕВОЙ руке персонажа (традиционная подача). */
+/** Лук: дуга + струна в ПРАВОЙ руке (слот weaponRight). */
 import { LINE, OUTLINE, type CharacterParams } from "../params";
 import type { BodyMetrics } from "../metrics";
 import { ItemBase } from "./base";
@@ -18,14 +18,14 @@ export class Bow extends ItemBase {
   }
 
   private single(hand: { x: number; y: number }, c: ItemPalette): ItemLayer[] {
-    return this.layer("weaponL", this.bow(hand, c));
+    return this.layer("weaponRight", this.bow(hand, c));
   }
 
   renderFront(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
-    return this.single(m.torso.handLeft, c);
+    return this.single(m.torso.handRight, c);
   }
   renderBack(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
-    return this.single(m.torso.handLeft, c);
+    return this.single(m.torso.handRight, c);
   }
   renderLeft(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
     return this.single(m.torso.nearHand, c);

@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
   <circle cx="21.307692307692307" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
+    <rect x="22.807692307692307" y="52.5" width="44.22951503238533" height="3" rx="1.5" fill="#6a4a2a" stroke="#2b211a" stroke-width="1" transform="rotate(-95.83949231151746 22.807692307692307 54)"/>
+  <circle cx="18.307692307692307" cy="9" r="2.6" fill="#3f6472" stroke="#2b211a" stroke-width="1"/>
     <path d="M 25 27 C 25 22 30 20 32 20 C 34 20 39 22 39 27 C 41 32 42 38 42 44 C 42 52 37 57 32 57 C 27 57 22 52 22 44 C 22 38 23 32 25 27 Z" fill="#4a5a8c" stroke="#2b211a" stroke-width="1" stroke-linejoin="round"/>
   <clipPath id="ch-tshade"><path d="M 25 27 C 25 22 30 20 32 20 C 34 20 39 22 39 27 C 41 32 42 38 42 44 C 42 52 37 57 32 57 C 27 57 22 52 22 44 C 22 38 23 32 25 27 Z"/></clipPath>
   <g clip-path="url(#ch-tshade)"><rect x="14" y="47" width="36" height="12" fill="#354165"/></g>

@@ -7,6 +7,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import { WORLD_SIZE } from "../config";
+import { playerPoseUrl } from "../characters/runtime";
 
 /**
  * Управляемый персонаж — спрайт в стиле референсов (пиксель-арт, топ-даун).
@@ -120,9 +121,9 @@ export const DIRECTION_VECTORS: Readonly<Record<string, { x: number; z: number }
  * Меш персонажа: квадрат FOOTPRINT×FOOTPRINT с текстурой позы.
  * Позиция обновляется каждый кадр из Player.col / Player.row.
  */
-export function createPlayerMesh(scene: Scene): Mesh {
+export function createPlayerMesh(scene: Scene, name = "player"): Mesh {
   const s = PLAYER_FOOTPRINT;
-  const mesh = new Mesh("player", scene);
+  const mesh = new Mesh(name, scene);
 
   const vertexData = new VertexData();
   vertexData.positions = new Float32Array([0, 0, 0, s, 0, 0, s, 0, s, 0, 0, s]);
@@ -141,6 +142,8 @@ export function createPlayerMesh(scene: Scene): Mesh {
 
   mesh.position.y = PLAYER_Y;
   mesh.isPickable = false;
+  // группа 1: персонажи поверх отладочной подсветки зон (группа 0)
+  mesh.renderingGroupId = 1;
   return mesh;
 }
 
@@ -208,7 +211,8 @@ export function setPlayerPose(mesh: Mesh, pose: PlayerPose): void {
   }
   let texture = cache.get(pose);
   if (!texture) {
-    texture = new Texture(`player/player-${pose}.png`, mesh.getScene(), {
+    // персонаж — рантайм-SVG из сохранённых настроек редактора
+    texture = new Texture(playerPoseUrl(pose), mesh.getScene(), {
       noMipmap: true,
       samplingMode: Texture.NEAREST_SAMPLINGMODE,
     });

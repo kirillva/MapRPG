@@ -31,7 +31,7 @@ export class Staff extends ItemBase {
     const s = this.shaft(m);
     const w = 3;
     return this.layer(
-      "weaponR",
+      "weaponRight",
       [
         `<rect x="${s.x1}" y="${s.y1 - w / 2}" width="${s.len}" height="${w}" rx="${w / 2}" fill="${c.primary}" stroke="${OUTLINE}" stroke-width="${LINE}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
         `<circle cx="${s.x2}" cy="${s.y2 - 1}" r="2.6" fill="${c.accent}" stroke="${OUTLINE}" stroke-width="${LINE}"/>`,

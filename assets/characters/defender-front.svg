@@ -16,4 +16,14 @@
   <g clip-path="url(#ch-head)"><rect x="18" y="2" width="28" height="10" fill="#7a5230"/></g>
     <circle cx="46.69230769230769" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
     <circle cx="17.307692307692307" cy="46" r="2.5" fill="#e8b48c" stroke="#2b211a" stroke-width="1"/>
+    <ellipse cx="46.69230769230769" cy="46" rx="6.5" ry="8" fill="#6a4a2a" stroke="#2b211a" stroke-width="1"/>
+  <ellipse cx="46.69230769230769" cy="46" rx="4" ry="5.5" fill="none" stroke="#b8bec6" stroke-width="1"/>
+  <circle cx="46.69230769230769" cy="46" r="1.6" fill="#b8bec6"/>
+    <path d="M 15.557692307692307 24 L 17.307692307692307 19 L 19.057692307692307 24 L 19.057692307692307 41 L 15.557692307692307 41 Z" fill="#b8bec6" stroke="#2b211a" stroke-width="1"/>
+  <rect x="16.807692307692307" y="25" width="1" height="15" fill="#93989e"/>
+  <rect x="13.307692307692307" y="40.5" width="8" height="2" fill="#8a3a3a" stroke="#2b211a" stroke-width="1"/>
+  <rect x="16.307692307692307" y="42.5" width="2" height="4.5" fill="#6a4a2a" stroke="#2b211a" stroke-width="1"/>
+  <rect x="16.307692307692307" y="43.4" width="2" height="0.8" fill="#5a3f24"/>
+  <rect x="16.307692307692307" y="44.8" width="2" height="0.8" fill="#5a3f24"/>
+  <circle cx="17.307692307692307" cy="47.5" r="1.5" fill="#8a3a3a"/>
 </svg>

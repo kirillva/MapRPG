@@ -9,7 +9,7 @@ chainmail;outfit;#8d949c;#7b828a;#6a4a2a;4;8;180
 hood;headwear;#5d4a7c;#4a3a5c;#3f3f46;1;1;40
 hat;headwear;#8a6a3a;#6a4a2a;#4a4a52;1;1;35
 helm;headwear;#9aa0a6;#4a4a52;#6a4a2a;3;4;120
-swordShield;weapon;#b8bec6;#6a4a2a;#8a3a3a;2;5;220
+shield;shield;#b8bec6;#6a4a2a;#8a3a3a;2;4;120
 sword;weapon;#b8bec6;#6a4a2a;#8a3a3a;1;2;140
 bow;weapon;#6a4a2a;#8a6a3a;#4a4a52;0;2;90
 staff;weapon;#6a4a2a;#8a6a3a;#3f6472;0;2;70

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MapMove — редактор персонажа</title>
+    <style>
+      body { margin: 0; background: #26221c; color: #e8e0d0; font: 13px/1.45 monospace; }
+      main { display: flex; gap: 16px; padding: 16px; flex-wrap: wrap; align-items: flex-start; }
+      #controls { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
+      #controls h3 { margin: 8px 0 0; font-size: 12px; opacity: .7; }
+      label { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+      select, button {
+        background: #3a352c; color: #e8e0d0; border: 1px solid #55503f;
+        border-radius: 4px; padding: 3px 6px; font: inherit;
+      }
+      button { cursor: pointer; }
+      button.active { background: #7c8cc0; color: #1a1a1a; }
+      .row { display: flex; gap: 6px; flex-wrap: wrap; }
+      #stage { touch-action: none; cursor: crosshair; }
+      #stage svg { display: block; }
+      #status { margin-top: 6px; opacity: .8; max-width: 448px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="controls"></div>
+      <div>
+        <div id="stage"></div>
+        <div id="status"></div>
+      </div>
+    </main>
+    <script type="module" src="/src/editor/main.ts"></script>
+  </body>
+</html>

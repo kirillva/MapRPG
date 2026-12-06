@@ -4,7 +4,7 @@
  * регистрация здесь + строка в data/items.csv (правило AGENTS.md).
  * Апгрейд существующего элемента — наследование класса (extends).
  */
-import type { HeadwearItem, ItemKind, ItemPalette, ItemStats, OutfitItem, WeaponItem } from "./types";
+import type { HeadwearItem, ItemKind, ItemPalette, ItemStats, OutfitItem, ShieldItem, WeaponItem } from "./types";
 import type { ItemBase } from "./base";
 import { parseCsv, type CsvRow } from "../../utils/csv";
 import { Armor } from "./armor";
@@ -15,7 +15,7 @@ import { NoneItem } from "./none";
 import { Hood } from "./hood";
 import { Hat } from "./hat";
 import { Helm } from "./helm";
-import { SwordShield } from "./swordShield";
+import { Shield } from "./shield";
 import { Sword } from "./sword";
 import { Bow } from "./bow";
 import { Staff } from "./staff";
@@ -27,19 +27,20 @@ export const OUTFIT_IDS = { NONE: "none", ARMOR: "armor", ROBE: "robe", TUNIC: "
 export const HEADWEAR_IDS = { NONE: "none", HOOD: "hood", HAT: "hat", HELM: "helm" } as const;
 export const WEAPON_IDS = {
   NONE: "none",
-  SWORD_SHIELD: "swordShield",
   SWORD: "sword",
   BOW: "bow",
   STAFF: "staff",
   SPEAR: "spear",
   AXE: "axe",
 } as const;
+export const SHIELD_IDS = { NONE: "none", SHIELD: "shield" } as const;
 
 /** Зарегистрированные элементы (экземпляры базового класса). */
 export const VISUALS: {
   outfit: Record<OutfitItem, ItemBase>;
   headwear: Record<HeadwearItem, ItemBase>;
   weapon: Record<WeaponItem, ItemBase>;
+  shield: Record<ShieldItem, ItemBase>;
 } = {
   outfit: {
     none: new NoneItem(),
@@ -51,13 +52,13 @@ export const VISUALS: {
   headwear: { none: new NoneItem(), hood: new Hood(), hat: new Hat(), helm: new Helm() },
   weapon: {
     none: new NoneItem(),
-    swordShield: new SwordShield(),
     sword: new Sword(),
     bow: new Bow(),
     staff: new Staff(),
     spear: new Spear(),
     axe: new Axe(),
   },
+  shield: { none: new NoneItem(), shield: new Shield() },
 };
 
 export function defaultStats(): ItemStats {
@@ -101,12 +102,13 @@ export function buildCatalog(csv: string): Map<string, CatalogEntry> {
     ...Object.keys(VISUALS.outfit),
     ...Object.keys(VISUALS.headwear),
     ...Object.keys(VISUALS.weapon),
+    ...Object.keys(VISUALS.shield),
   ]);
   for (const id of rows.keys()) {
     if (!known.has(id)) throw new Error(`items.csv: неизвестный элемент "${id}"`);
   }
   const out = new Map<string, CatalogEntry>();
-  for (const kind of ["outfit", "headwear", "weapon"] as const) {
+  for (const kind of ["outfit", "headwear", "weapon", "shield"] as const) {
     for (const id of Object.keys(VISUALS[kind])) {
       const visual = (VISUALS[kind] as Record<string, ItemBase>)[id];
       out.set(id, {

@@ -30,7 +30,7 @@ export class Sword extends ItemBase {
   }
 
   private single(hand: { x: number; y: number }, c: ItemPalette): ItemLayer[] {
-    return this.layer("weaponR", this.sword(hand, c));
+    return this.layer("weaponRight", this.sword(hand, c));
   }
 
   renderFront(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {

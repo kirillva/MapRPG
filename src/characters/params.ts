@@ -3,7 +3,7 @@
  * Чистый модуль без зависимостей — общий для скриптов и рантайма игры.
  */
 
-import type { HeadwearItem, OutfitItem, WeaponItem } from "./items/types";
+import type { HeadwearItem, OutfitItem, ShieldItem, WeaponItem } from "./items/types";
 
 export type TorsoShape = "broad" | "standard" | "narrow";
 export type HeadShape = "round" | "oval" | "square";
@@ -30,8 +30,10 @@ export interface CharacterParams {
   hairStyle: HairStyle;
   /** Головной убор. */
   headwear: HeadwearItem;
-  /** Оружие в руках. */
+  /** Оружие в правой руке. */
   weapon: WeaponItem;
+  /** Щит в левой руке. */
+  shield: ShieldItem;
 }
 
 /**
@@ -78,6 +80,7 @@ export function randomCharacterParams(rnd: () => number): CharacterParams {
     hairColor: rnd() < 0.75 ? pick(HAIR_TONES) : null,
     hairStyle: gender === "male" ? "short" : pick(["long", "long", "bob", "bun", "short"]),
     headwear: rnd() < 0.4 ? "none" : pick(["hood", "hat", "helm"] as const),
-    weapon: rnd() < 0.4 ? "none" : pick(["swordShield", "sword", "bow", "staff", "spear", "axe"] as const),
+    weapon: rnd() < 0.4 ? "none" : pick(["sword", "bow", "staff", "spear", "axe"] as const),
+    shield: rnd() < 0.3 ? "shield" : "none",
   };
 }
