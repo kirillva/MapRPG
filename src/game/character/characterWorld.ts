@@ -14,6 +14,8 @@ export class CharacterWorld {
    * клетки, занятые и другим).
    */
   private occupied = new Map<number, number>();
+  /** Реестр живых персонажей (для ИИ: поиск врагов). */
+  private readonly characters = new Set<Character>();
   private readonly size = WORLD_SIZE;
 
   private key(col: number, row: number): number {
@@ -31,17 +33,24 @@ export class CharacterWorld {
   }
 
   add(character: Character): void {
+    this.characters.add(character);
     for (const cell of this.cells(character.col, character.row)) {
       this.occupied.set(cell, (this.occupied.get(cell) ?? 0) + 1);
     }
   }
 
   remove(character: Character): void {
+    this.characters.delete(character);
     for (const cell of this.cells(character.col, character.row)) {
       const count = (this.occupied.get(cell) ?? 0) - 1;
       if (count <= 0) this.occupied.delete(cell);
       else this.occupied.set(cell, count);
     }
+  }
+
+  /** Все живые персонажи в мире (для ИИ: поиск врагов). */
+  all(): readonly Character[] {
+    return [...this.characters];
   }
 
   /** Занята ли клетка чьей-то зоной (для отладочной подсветки). */

@@ -24,7 +24,7 @@ export class WanderBrain extends AIBrain {
   }
 
   override decide(ctx: BrainContext): Action | null {
-    // проверка врага в радиусе — если есть и оружие умеет бить, атака
+    // проверка врагов среди всех персонажей — если есть и оружие умеет бить, атака
     const pattern = ctx.attackPatternFor(ctx.self);
     if (pattern) {
       const enemy = this.findEnemy(ctx);
@@ -45,12 +45,14 @@ export class WanderBrain extends AIBrain {
     const self = ctx.self;
     const centerX = self.col + PLAYER_FOOTPRINT / 2;
     const centerZ = self.row + PLAYER_FOOTPRINT / 2;
-    // грубая проверка по ближайшим персонажам в ctx.world — но world
-    // не хранит список персонажей, поэтому проверяем target (ГГ)
-    const target = ctx.target;
-    if (target.faction === self.faction) return false; // свой
-    const dx = Math.abs(target.col + PLAYER_FOOTPRINT / 2 - centerX);
-    const dz = Math.abs(target.row + PLAYER_FOOTPRINT / 2 - centerZ);
-    return dx <= DETECT_RANGE && dz <= DETECT_RANGE;
+    // перебрать всех персонажей, найти врага в радиусе
+    for (const other of ctx.allCharacters()) {
+      if (other === self || !other.alive) continue;
+      if (other.faction === self.faction) continue; // свой
+      const dx = Math.abs(other.col + PLAYER_FOOTPRINT / 2 - centerX);
+      const dz = Math.abs(other.row + PLAYER_FOOTPRINT / 2 - centerZ);
+      if (dx <= DETECT_RANGE && dz <= DETECT_RANGE) return true;
+    }
+    return false;
   }
 }

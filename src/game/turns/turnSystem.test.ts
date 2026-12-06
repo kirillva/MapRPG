@@ -9,6 +9,7 @@ import { TurnSystem } from "./turnSystem";
 import { WorldState } from "../state";
 import type { Action } from "./action";
 import type { Brain, BrainContext } from "./brain";
+import { WanderBrain } from "../character/ai/wanderBrain";
 
 const params: CharacterParams = {
   torso: "standard",
@@ -43,6 +44,61 @@ class SpyBrain implements Brain {
     return this.next;
   }
 }
+
+describe("WanderBrain", () => {
+  const aiParams: CharacterParams = {
+    torso: "standard",
+    head: "round",
+    gender: "male",
+    outfit: "none",
+    skin: "#e8b48c",
+    hairColor: "#7a5230",
+    hairStyle: "short",
+    headwear: "none",
+    weapon: "sword",
+    shield: "none",
+  };
+
+  it("бьёт врага в радиусе, если оружие умеет атаковать", () => {
+    const world = new CharacterWorld();
+    const ai = new Character("ai", 10, 10, aiParams, catalog, "ai");
+    const enemy = new Character("enemy", 12, 12, aiParams, catalog, "player");
+    world.add(ai);
+    world.add(enemy);
+    const brain = new WanderBrain(12345);
+    const ctx: BrainContext = {
+      self: ai,
+      target: enemy,
+      world,
+      attackPatternFor: () => POINT_BLANKET,
+      allCharacters: () => world.all(),
+    };
+
+    const action = brain.decide(ctx);
+    expect(action).not.toBeNull();
+    expect(action!.kind).toBe("attack");
+  });
+
+  it("не бьёт своего", () => {
+    const world = new CharacterWorld();
+    const ai1 = new Character("ai1", 10, 10, aiParams, catalog, "ai");
+    const ai2 = new Character("ai2", 12, 12, aiParams, catalog, "ai");
+    world.add(ai1);
+    world.add(ai2);
+    const brain = new WanderBrain(12345);
+    const ctx: BrainContext = {
+      self: ai1,
+      target: ai2,
+      world,
+      attackPatternFor: () => POINT_BLANKET,
+      allCharacters: () => world.all(),
+    };
+
+    // может быть step/wait, но не attack (свой — faction та же)
+    const action = brain.decide(ctx);
+    expect(action?.kind).not.toBe("attack");
+  });
+});
 
 describe("TurnSystem", () => {
   it("действие ГГ применяется, ИИ отвечает один раз", () => {

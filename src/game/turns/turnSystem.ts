@@ -95,6 +95,12 @@ export class TurnSystem {
   }
 
   private contextFor(self: Character, target: Character): BrainContext {
-    return { self, target, world: this.world, attackPatternFor: this.attackPatternFor };
+    return {
+      self,
+      target,
+      world: this.world,
+      attackPatternFor: this.attackPatternFor,
+      allCharacters: () => this.world.all(),
+    };
   }
 }

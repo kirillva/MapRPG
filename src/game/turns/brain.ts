@@ -14,6 +14,8 @@ export interface BrainContext {
   world: CharacterWorld;
   /** Паттерн атаки оружия персонажа, если оружие умеет атаковать. */
   attackPatternFor(character: Character): AttackPattern | undefined;
+  /** Все живые персонажи в мире (для групповой борьбы). */
+  allCharacters(): readonly Character[];
 }
 
 export interface Brain {
