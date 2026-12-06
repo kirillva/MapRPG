@@ -24,11 +24,12 @@ const params: CharacterParams = {
 
 const catalog = buildCatalog("");
 
-/** Паттерн 5×5: одна клетка прямо перед краем футпринта (dy=2). */
+/** Паттерн 5×5: точка взгляда в центре, одна клетка прямо перед краем
+ *  футпринта (dy=2). */
 const POINT_BLANKET: AttackPattern = {
   size: 5,
   damage: 5,
-  rows: ["....", "....", "....", "....", "..#.."],
+  rows: ["....", "....", "..@", "....", "..#.."],
 };
 
 class SpyBrain implements Brain {

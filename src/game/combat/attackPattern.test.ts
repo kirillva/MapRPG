@@ -44,4 +44,17 @@ describe("attackCells", () => {
     // front (98,96) ↔ back (102,104)
     expect(back.some((c) => c.col === 102 && c.row === 104)).toBe(true);
   });
+
+  it("'@' задаёт начало координат: маска смещается вместе с точкой взгляда", () => {
+    // без @ начало — центр (2,2): '#' в (2,4) → offset (0,2) → front (100,98)
+    const noMarker = { size: 5, damage: 1, rows: ["....", "....", "....", "....", "..#.."] };
+    expect(attackCells(noMarker, 100, 100, FACING_BY_POSE.front)).toEqual([
+      { col: 100, row: 98 },
+    ]);
+    // с @ в (2,1) начало смещается: offset (0,3) → front (100,97)
+    const withMarker = { size: 5, damage: 1, rows: ["....", "..@..", "....", "....", "..#.."] };
+    expect(attackCells(withMarker, 100, 100, FACING_BY_POSE.front)).toEqual([
+      { col: 100, row: 97 },
+    ]);
+  });
 });

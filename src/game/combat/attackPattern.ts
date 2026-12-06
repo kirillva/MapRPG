@@ -19,9 +19,14 @@ export const FACING_BY_POSE: Readonly<Record<string, Facing>> = {
 };
 
 export interface AttackPattern {
-  /** Нечётный размер сетки паттерна; центр = (size - 1) / 2. */
+  /** Нечётный размер сетки паттерна. */
   size: number;
-  /** Строки "#" / "." в ориентации facing=front. */
+  /**
+   * Строки маски в ориентации facing=front:
+   * `#` — клетка удара, `.` — пусто,
+   * `@` — точка взгляда персонажа (начало координат паттерна);
+   * если `@` нет, начало — центр сетки (size - 1) / 2.
+   */
   rows: readonly string[];
   /** Урон попадания в клетку. */
   damage: number;
@@ -52,12 +57,22 @@ export function attackCells(
   row: number,
   facing: Facing,
 ): { col: number; row: number }[] {
-  const c = (pattern.size - 1) / 2;
+  // начало координат: точка взгляда `@` в маске, иначе центр сетки
+  let originCol = (pattern.size - 1) / 2;
+  let originRow = (pattern.size - 1) / 2;
+  for (let r = 0; r < pattern.size; r++) {
+    const q = pattern.rows[r]?.indexOf("@") ?? -1;
+    if (q >= 0) {
+      originCol = q;
+      originRow = r;
+      break;
+    }
+  }
   const out: { col: number; row: number }[] = [];
   for (let r = 0; r < pattern.size; r++) {
     for (let q = 0; q < pattern.size; q++) {
       if (pattern.rows[r]?.[q] !== "#") continue;
-      const { x, y } = rotateOffset(q - c, r - c, facing);
+      const { x, y } = rotateOffset(q - originCol, r - originRow, facing);
       out.push({ col: col + x, row: row + y });
     }
   }
@@ -77,7 +92,7 @@ export const SWORD_PATTERN: AttackPattern = {
     ".........",
     ".........",
     ".........",
-    ".........",
+    "....@....",
     ".........",
     "...####...",
     "...####...",
