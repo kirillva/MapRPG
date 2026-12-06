@@ -5,7 +5,7 @@
  */
 import type { Character } from "../character/character";
 import type { CharacterWorld } from "../character/characterWorld";
-import { poseForStep } from "../player";
+import { PLAYER_FOOTPRINT, poseForStep } from "../player";
 import { attackCells, FACING_BY_POSE } from "../combat/attackPattern";
 import type { AttackPattern } from "../combat/attackPattern";
 import type { WorldState } from "../state";
@@ -65,10 +65,22 @@ export class TurnSystem {
         );
         this.state.pushAttackEffect(cells);
         for (const target of this.characters) {
-          if (!target.alive) continue;
-          const hit = cells.find((c) => c.col === target.col && c.row === target.row);
-          if (!hit) continue;
-          target.takeDamage(hit.damage);
+          // сам атакующий не бьёт себя; мёртвых пропускаем
+          if (target === actor || !target.alive) continue;
+          // попадание — если ЛЮБАЯ клетка футпринта цели (3×3) задета
+          // паттерном: персонаж занимает зону 3×3, а подсвечены клетки,
+          // поэтому проверяем пересечение зоны с клетками, не якорь
+          const hits = cells.filter(
+            (c) =>
+              c.col >= target.col &&
+              c.col < target.col + PLAYER_FOOTPRINT &&
+              c.row >= target.row &&
+              c.row < target.row + PLAYER_FOOTPRINT,
+          );
+          if (hits.length === 0) continue;
+          // одна цель — одно попадание: берём сильнейшую задётую клетку
+          const damage = Math.max(...hits.map((c) => c.damage));
+          target.takeDamage(damage);
           if (!target.alive) {
             this.world.remove(target);
             this.hooks.onDeath?.(target);

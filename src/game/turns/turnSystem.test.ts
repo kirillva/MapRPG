@@ -3,6 +3,7 @@ import { Character } from "../character/character";
 import { CharacterWorld } from "../character/characterWorld";
 import { buildCatalog } from "../../characters/items";
 import type { CharacterParams } from "../../characters/params";
+import { SWORD_PATTERN } from "../combat/attackPattern";
 import type { AttackPattern } from "../combat/attackPattern";
 import { TurnSystem } from "./turnSystem";
 import { WorldState } from "../state";
@@ -110,6 +111,37 @@ describe("TurnSystem", () => {
     // общие с зоной ГГ остаются занятыми (учёт владельцев не стёр их)
     expect(world.isOccupied(13, 9)).toBe(false);
     expect(world.isOccupied(11, 10)).toBe(true);
+  });
+
+  it("попадание по футпринту: цель, чья зона задета паттерном, получает урон", () => {
+    const world = new CharacterWorld();
+    const hero = new Character("hero", 10, 10, params, catalog);
+    // POINT_BLANKET при front бьёт клетку (11,10)+(0,-1) = (11,9); цель стоит
+    // так, что её зона 3×3 (9..11 × 7..9) накрывает эту клетку, а якорь — нет
+    const target = new Character("target", 9, 7, params, catalog);
+    world.add(hero);
+    world.add(target);
+
+    const system = new TurnSystem(world, [hero, target], new Map(), () => undefined, new WorldState());
+    system.playerActed({ kind: "attack", pattern: POINT_BLANKET }, hero);
+
+    expect(target.stats.hp).toBe(12.5); // 20 - 7.5
+    expect(hero.stats.hp).toBe(20); // сам себя не бьёт
+  });
+
+  it("цель ловит одно попадание — сильнейшую задётую клетку, не сумму", () => {
+    const world = new CharacterWorld();
+    const hero = new Character("hero", 10, 10, params, catalog);
+    // меч: точка взгляда (11,10), ряды 9/8 (цифра 3 → 3.9) и 7 (цифра 2 → 3.6);
+    // цель (10,6): зона 10..12 × 6..8 накрывает ряды 7 и 8 → урон 3.9
+    const target = new Character("target", 10, 6, params, catalog);
+    world.add(hero);
+    world.add(target);
+
+    const system = new TurnSystem(world, [hero, target], new Map(), () => undefined, new WorldState());
+    system.playerActed({ kind: "attack", pattern: SWORD_PATTERN }, hero);
+
+    expect(target.stats.hp).toBeCloseTo(20 - 3.9, 5);
   });
 
   it("заблокированный шаг: позиция та же, взгляд повёрнут в сторону попытки", () => {
