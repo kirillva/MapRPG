@@ -26,12 +26,11 @@
     под константой id; характеристики и цвета (primary/secondary/accent,
     hex) — в `data/items.csv` (разделитель `;`; пустая ячейка — дефолт
     класса); каталог = `buildCatalog(csv)`; CSV-парсер — `src/utils/csv.ts`;
-  - `scripts/make-svg-characters.ts` — пресеты модуля (base/defender/mage/town);
   - `scripts/make-random-characters.ts` — лист случайных персонажей со всеми
     4 ракурсами → `public/character-sheet.html` (визуальная оценка);
-  - `scripts/raster-player.ts <variant> [--size=256]` — растеризация в
-    `public/player/` (front/back/side + зеркало side для right);
-  - растеризатор — `@resvg/resvg-js`.
+  - персонажи в игре генерируются НА ЛЕТУ из params (`characterSvg` →
+    PNG data URL через canvas); исходных файлов персонажей нет;
+  - растеризатор тайлов — `@resvg/resvg-js`.
 - **Модельная генерация в этом проекте не используется**: imagegen MCP,
   хромакей-заправки, скилл creative-assets — всё это legacy; модельные
   исходники удалены. `public/tileset.png` собирается только из SVG-земли
@@ -84,7 +83,8 @@
   (`handRight`/`handLeft`/`nearHand`), их z-место задаёт таблица; кисть
   смещается ВМЕСТЕ со своим слотом оружия, а её офсет в редакторе —
   относительно оружия (редактирование hands — относительное);
-- исходники: `assets/characters/` (единственный формат, PNG не храним).
+- исходников персонажей нет: персонаж — функция params → SVG на лету;
+  PNG в репозитории не храним.
 
 ## Именование
 
@@ -94,7 +94,7 @@
 
 ## Ссылки
 
-- SVG-персонажи: `assets/characters/`;
+- персонажи: рантайм-SVG из params (исходников нет);
 - SVG-тайлы земли: `assets/tiles/`;
 - TODO и план слоёв карты: `TODO.md`;
 - метрики производительности: `PERF.md`.

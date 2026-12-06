@@ -40,16 +40,10 @@
 Цель: 50–100 сборных персонажей на экране (архетипы + сменная одежда/оружие),
 только фронт-ракурс.
 
-Состояние (2026-12-05): персонажи — SVG-варианты
-(`scripts/make-svg-characters.ts` → `assets/characters/`):
-`base` / `defender` / `mage` / `town`, ракурсы front/back/side
-(игровой right — зеркало side); растеризация в `public/player/` —
-`scripts/raster-player.ts <variant>`.
-
-Модельный хромакей-конвейер (ветки `assets/characters/`, `assets/rimworld/`)
-закрыт: исходники и скрипты (`extract-layer.ts`, `compose-character.ts`,
-`make-template-from-figure.ts`) удалены, правило проекта — графика только
-SVG (AGENTS.md).
+Состояние: персонажи генерируются на лету из params (`characterSvg` +
+каталог items + CSV-цвета); исходных файлов персонажей нет (png/svg-варианты
+и скрипты растеризации удалены). Ракурсы front/back/side/right — рендер на
+каждый вид. Модельный хромакей-конвейер закрыт, правило — SVG (AGENTS.md).
 
 Не начато (продакшен): атлас персонажей + манифест (UV-ячейка, вариант) +
 слитный меш ростера (1 draw call на 50–100 персонажей) + конфиг-ростер.
