@@ -25,11 +25,11 @@ const params: CharacterParams = {
 const catalog = buildCatalog("");
 
 /** Паттерн 5×5: точка взгляда в центре, одна клетка прямо перед краем
- *  футпринта (dy=2). */
+ *  футпринта (dy=2), цифра силы 5 → урон = damage × 1.5. */
 const POINT_BLANKET: AttackPattern = {
   size: 5,
   damage: 5,
-  rows: ["....", "....", "..@", "....", "..#.."],
+  rows: ["00000", "00000", "00@00", "00000", "00500"],
 };
 
 class SpyBrain implements Brain {
@@ -87,9 +87,9 @@ describe("TurnSystem", () => {
       { onDeath: () => (deaths += 1) },
     );
 
-    // front: клетка перед футпринтом; hp 20, урон 5 → жив
+    // front: клетка перед футпринтом; hp 20, урон 5×1.5 = 7.5 → жив
     system.playerActed({ kind: "attack", pattern: POINT_BLANKET }, hero);
-    expect(target.stats.hp).toBe(15);
+    expect(target.stats.hp).toBe(12.5);
     expect(deaths).toBe(0);
     // подсветка атаки живёт в тиках: видна на текущем, гаснет на следующем
     expect(state.activeEffects().length).toBe(1);
@@ -100,10 +100,9 @@ describe("TurnSystem", () => {
     expect(state.activeEffects().length).toBe(0);
     expect(hero.anim).toBe("idle");
 
-    // добиваем
+    // добиваем: hp 12.5 - 5 - 5 = 2.5 → следующий удар (7.5) убивает
     target.takeDamage(5);
     target.takeDamage(5);
-    // теперь hp 5 → следующий удар убивает
     system.playerActed({ kind: "attack", pattern: POINT_BLANKET }, hero);
     expect(target.alive).toBe(false);
     expect(deaths).toBe(1);

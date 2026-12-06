@@ -46,15 +46,27 @@ describe("attackCells", () => {
   });
 
   it("'@' задаёт начало координат: маска смещается вместе с точкой взгляда", () => {
-    // без @ начало — центр (2,2): '#' в (2,4) → offset (0,2) → front (100,98)
-    const noMarker = { size: 5, damage: 1, rows: ["....", "....", "....", "....", "..#.."] };
+    // без @ начало — центр (2,2): '1' в (2,4) → offset (0,2) → front (100,98)
+    const noMarker = { size: 5, damage: 10, rows: ["00000", "00000", "00000", "00000", "00100"] };
     expect(attackCells(noMarker, 100, 100, FACING_BY_POSE.front)).toEqual([
-      { col: 100, row: 98 },
+      { col: 100, row: 98, damage: 11 }, // 10 × (1 + 1×0.1)
     ]);
     // с @ в (2,1) начало смещается: offset (0,3) → front (100,97)
-    const withMarker = { size: 5, damage: 1, rows: ["....", "..@..", "....", "....", "..#.."] };
+    const withMarker = { size: 5, damage: 10, rows: ["00000", "00@00", "00000", "00000", "00100"] };
     expect(attackCells(withMarker, 100, 100, FACING_BY_POSE.front)).toEqual([
-      { col: 100, row: 97 },
+      { col: 100, row: 97, damage: 11 },
     ]);
+  });
+
+  it("цифра силы модулирует урон вокруг базы (×1.1..×1.9)", () => {
+    const cells = attackCells(SWORD_PATTERN, 100, 100, FACING_BY_POSE.front);
+    // меч: ближние ряды (цифра 3) → 3×1.3 = 3.9; кончик (цифра 2) → 3×1.2 = 3.6;
+    // front: вперёд = row- (вниз экрана), кончик дальше всего → row 96
+    const near = cells.filter((c) => c.row === 97 || c.row === 98);
+    const far = cells.filter((c) => c.row === 96);
+    expect(near.length).toBe(8);
+    expect(far.length).toBe(4);
+    for (const c of near) expect(c.damage).toBeCloseTo(3.9, 5);
+    for (const c of far) expect(c.damage).toBeCloseTo(3.6, 5);
   });
 });

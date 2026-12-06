@@ -60,9 +60,9 @@ export class TurnSystem {
         this.state.pushAttackEffect(cells);
         for (const target of this.characters) {
           if (!target.alive) continue;
-          const hit = cells.some((c) => c.col === target.col && c.row === target.row);
+          const hit = cells.find((c) => c.col === target.col && c.row === target.row);
           if (!hit) continue;
-          target.takeDamage(action.pattern.damage);
+          target.takeDamage(hit.damage);
           if (!target.alive) {
             this.world.remove(target);
             this.hooks.onDeath?.(target);
