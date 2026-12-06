@@ -1,11 +1,17 @@
 /**
- * Мирное блуждание: раз в 7–27 ответов мира случайный шаг или ожидание.
+ * Блуждание + охота на чужих: раз в 7–27 ответов мира случайный шаг или
+ * ожидание; если враг в радиусе 3 клеток от центра — атака (если оружие
+ * умеет бить). Своя/чужая — по faction ("player" vs "ai").
  * Seeded-ГСЧ — поведение детерминировано.
  */
 import { mulberry32 } from "../../../map/generate";
+import { PLAYER_FOOTPRINT } from "../../player";
 import type { BrainContext } from "../../turns/brain";
 import type { Action } from "../../turns/action";
 import { AIBrain } from "./aiBrain";
+
+/** Радиус обнаружения врага в клетках от центра футпринта. */
+const DETECT_RANGE = 3;
 
 export class WanderBrain extends AIBrain {
   private turns: number;
@@ -17,7 +23,14 @@ export class WanderBrain extends AIBrain {
     this.turns = Math.floor(this.rnd() * 20);
   }
 
-  override decide(_ctx: BrainContext): Action | null {
+  override decide(ctx: BrainContext): Action | null {
+    // проверка врага в радиусе — если есть и оружие умеет бить, атака
+    const pattern = ctx.attackPatternFor(ctx.self);
+    if (pattern) {
+      const enemy = this.findEnemy(ctx);
+      if (enemy) return { kind: "attack", pattern };
+    }
+
     this.turns -= 1;
     if (this.turns > 0) return null;
     this.turns = 7 + Math.floor(this.rnd() * 20);
@@ -25,5 +38,19 @@ export class WanderBrain extends AIBrain {
     const drow = Math.floor(this.rnd() * 3) - 1;
     if (dcol === 0 && drow === 0) return { kind: "wait" };
     return { kind: "step", dcol, drow };
+  }
+
+  /** Найти врага (другая faction) в радиусе DETECT_RANGE от центра. */
+  private findEnemy(ctx: BrainContext): boolean {
+    const self = ctx.self;
+    const centerX = self.col + PLAYER_FOOTPRINT / 2;
+    const centerZ = self.row + PLAYER_FOOTPRINT / 2;
+    // грубая проверка по ближайшим персонажам в ctx.world — но world
+    // не хранит список персонажей, поэтому проверяем target (ГГ)
+    const target = ctx.target;
+    if (target.faction === self.faction) return false; // свой
+    const dx = Math.abs(target.col + PLAYER_FOOTPRINT / 2 - centerX);
+    const dz = Math.abs(target.row + PLAYER_FOOTPRINT / 2 - centerZ);
+    return dx <= DETECT_RANGE && dz <= DETECT_RANGE;
   }
 }

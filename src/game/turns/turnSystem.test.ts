@@ -47,8 +47,8 @@ class SpyBrain implements Brain {
 describe("TurnSystem", () => {
   it("действие ГГ применяется, ИИ отвечает один раз", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog);
-    const ai = new Character("ai", 14, 10, params, catalog);
+    const hero = new Character("hero", 10, 10, params, catalog, "player");
+    const ai = new Character("ai", 14, 10, params, catalog, "ai");
     world.add(hero);
     world.add(ai);
 
@@ -70,10 +70,10 @@ describe("TurnSystem", () => {
 
   it("атака бьёт по клеткам паттерна и убивает", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog);
+    const hero = new Character("hero", 10, 10, params, catalog, "player");
     // центр ГГ (11,11); front-паттерн бьёт в (11,9) — клетка перед краем
     // футпринта; зоны 3×3 при этом пересекаются на 2 ряда (учёт владельцев)
-    const target = new Character("target", 11, 9, params, catalog);
+    const target = new Character("target", 11, 9, params, catalog, "ai");
     world.add(hero);
     world.add(target);
 
@@ -115,10 +115,10 @@ describe("TurnSystem", () => {
 
   it("попадание по футпринту: цель, чья зона задета паттерном, получает урон", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog);
+    const hero = new Character("hero", 10, 10, params, catalog, "player");
     // POINT_BLANKET при front бьёт клетку (11,10)+(0,-1) = (11,9); цель стоит
     // так, что её зона 3×3 (9..11 × 7..9) накрывает эту клетку, а якорь — нет
-    const target = new Character("target", 9, 7, params, catalog);
+    const target = new Character("target", 9, 7, params, catalog, "ai");
     world.add(hero);
     world.add(target);
 
@@ -131,10 +131,10 @@ describe("TurnSystem", () => {
 
   it("цель ловит одно попадание — сильнейшую задётую клетку, не сумму", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog);
+    const hero = new Character("hero", 10, 10, params, catalog, "player");
     // меч: точка взгляда (11,10), ряды 9/8 (цифра 3 → 3.9) и 7 (цифра 2 → 3.6);
     // цель (10,6): зона 10..12 × 6..8 накрывает ряды 7 и 8 → урон 3.9
-    const target = new Character("target", 10, 6, params, catalog);
+    const target = new Character("target", 10, 6, params, catalog, "ai");
     world.add(hero);
     world.add(target);
 
@@ -146,10 +146,10 @@ describe("TurnSystem", () => {
 
   it("заблокированный шаг: позиция та же, взгляд повёрнут в сторону попытки", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog);
+    const hero = new Character("hero", 10, 10, params, catalog, "player");
     hero.pose = "back";
     // чужая зона накрывает front-шаг ГГ: new zone ГГ (8..10) ∩ zone npc (10..12)
-    const npc = new Character("npc", 10, 11, params, catalog);
+    const npc = new Character("npc", 10, 11, params, catalog, "ai");
     world.add(hero);
     world.add(npc);
 
@@ -162,7 +162,7 @@ describe("TurnSystem", () => {
 
   it("wait ничего не меняет", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 5, 5, params, catalog);
+    const hero = new Character("hero", 5, 5, params, catalog, "player");
     world.add(hero);
     const system = new TurnSystem(world, [hero], new Map(), () => undefined, new WorldState());
     system.playerActed({ kind: "wait" }, hero);

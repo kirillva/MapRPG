@@ -10,6 +10,9 @@ import { applyDamage, applyHeal, computeStats, type CharacterStats } from "./sta
 /** Состояние анимации персонажа: логика ставит, рендер/будущие кадры читают. */
 export type AnimState = "idle" | "walk" | "attack";
 
+/** Фракция персонажа: игрок или ИИ (для распознавания свой-чужой). */
+export type Faction = "player" | "ai";
+
 export class Character extends Player {
   readonly id: string;
   params: CharacterParams;
@@ -17,6 +20,7 @@ export class Character extends Player {
   pose: PlayerPose = "front";
   alive = true;
   anim: AnimState = "idle";
+  faction: Faction;
 
   constructor(
     id: string,
@@ -24,11 +28,13 @@ export class Character extends Player {
     row: number,
     params: CharacterParams,
     catalog: Map<string, CatalogEntry>,
+    faction: Faction = "ai",
   ) {
     super(col, row);
     this.id = id;
     this.params = params;
     this.stats = computeStats(params, catalog);
+    this.faction = faction;
   }
 
   /** Шаг с зажимом в мир; поза — из направления шага. */

@@ -76,7 +76,7 @@ const catalog = currentCatalog();
 // старт по центру карты: центр футпринта (col + FOOTPRINT/2) попадает в центр клетки
 const playerStart = WORLD_SIZE / 2 - Math.floor(PLAYER_FOOTPRINT / 2);
 // ГГ — персонаж из сохранённых настроек редактора
-const hero = new Character("hero", playerStart, playerStart, loadParams(), catalog);
+const hero = new Character("hero", playerStart, playerStart, loadParams(), catalog, "player");
 const heroBrain = new PlayerBrain();
 const heroView = new CharacterView(scene, hero, "player");
 const playerOutline = createPlayerOutline(scene);
