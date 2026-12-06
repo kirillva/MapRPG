@@ -8,8 +8,12 @@ import { PLAYER_FOOTPRINT } from "../player";
 import type { Character } from "./character";
 
 export class CharacterWorld {
-  /** Занятые клетки: col * WORLD_SIZE + row. */
-  private occupied = new Set<number>();
+  /**
+   * Занятость клеток с УЧЁТОМ ВЛАДЕЛЬЦЕВ: сколько персонажей держат клетку.
+   * Простой Set ломался бы при пересечении зон (remove одного снимал бы
+   * клетки, занятые и другим).
+   */
+  private occupied = new Map<number, number>();
   private readonly size = WORLD_SIZE;
 
   private key(col: number, row: number): number {
@@ -27,23 +31,29 @@ export class CharacterWorld {
   }
 
   add(character: Character): void {
-    for (const cell of this.cells(character.col, character.row)) this.occupied.add(cell);
+    for (const cell of this.cells(character.col, character.row)) {
+      this.occupied.set(cell, (this.occupied.get(cell) ?? 0) + 1);
+    }
   }
 
   remove(character: Character): void {
-    for (const cell of this.cells(character.col, character.row)) this.occupied.delete(cell);
+    for (const cell of this.cells(character.col, character.row)) {
+      const count = (this.occupied.get(cell) ?? 0) - 1;
+      if (count <= 0) this.occupied.delete(cell);
+      else this.occupied.set(cell, count);
+    }
   }
 
   /** Занята ли клетка чьей-то зоной (для отладочной подсветки). */
   isOccupied(col: number, row: number): boolean {
-    return this.occupied.has(this.key(col, row));
+    return (this.occupied.get(this.key(col, row)) ?? 0) > 0;
   }
 
   /** Может ли персонаж стоять на (col, row): весь футпринт свободен. */
   canStand(col: number, row: number): boolean {
     const max = this.size - PLAYER_FOOTPRINT;
     if (col < 0 || row < 0 || col > max || row > max) return false;
-    return this.cells(col, row).every((cell) => !this.occupied.has(cell));
+    return this.cells(col, row).every((cell) => (this.occupied.get(cell) ?? 0) === 0);
   }
 
   /**

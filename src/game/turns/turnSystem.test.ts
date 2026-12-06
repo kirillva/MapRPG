@@ -69,7 +69,8 @@ describe("TurnSystem", () => {
   it("атака бьёт по клеткам паттерна и убивает", () => {
     const world = new CharacterWorld();
     const hero = new Character("hero", 10, 10, params, catalog);
-    // центр ГГ (11,11); front-клетка паттерна (dy=2) = (11,9)
+    // центр ГГ (11,11); front-паттерн бьёт в (11,9) — клетка перед краем
+    // футпринта; зоны 3×3 при этом пересекаются на 2 ряда (учёт владельцев)
     const target = new Character("target", 11, 9, params, catalog);
     world.add(hero);
     world.add(target);
@@ -105,8 +106,10 @@ describe("TurnSystem", () => {
     system.playerActed({ kind: "attack", pattern: POINT_BLANKET }, hero);
     expect(target.alive).toBe(false);
     expect(deaths).toBe(1);
-    // мёртвый снят с мира: клетка свободна
-    expect(world.canStand(target.col, target.row)).toBe(true);
+    // мёртвый снят с мира: эксклюзивные клетки его зоны свободны, а
+    // общие с зоной ГГ остаются занятыми (учёт владельцев не стёр их)
+    expect(world.isOccupied(13, 9)).toBe(false);
+    expect(world.isOccupied(11, 10)).toBe(true);
   });
 
   it("заблокированный шаг: позиция та же, взгляд повёрнут в сторону попытки", () => {
