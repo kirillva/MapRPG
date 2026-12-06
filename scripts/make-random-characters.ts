@@ -6,11 +6,14 @@
  *
  * Запуск: npx tsx scripts/make-random-characters.ts [--count=10] [--seed=42]
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { mulberry32 } from "../src/map/generate";
 import { characterSvg } from "../src/characters/characterSvg";
 import { randomCharacterParams, type CharacterParams } from "../src/characters/params";
+import { buildCatalog } from "../src/characters/items";
+
+const CATALOG = buildCatalog(readFileSync(resolve(process.cwd(), "data", "items.csv"), "utf8"));
 
 const args = process.argv.slice(2);
 const flags = new Map<string, string>();
@@ -36,7 +39,7 @@ const columns = params
   .map((p, i) => {
     const views = VIEWS.map(
       ({ view, label, cls }) =>
-        `<div class="view ${cls}">${characterSvg(p, view, { uid: `c${i}-${label}`, size: 88 })}<span>${label}</span></div>`,
+        `<div class="view ${cls}">${characterSvg(p, view, { uid: `c${i}-${label}`, size: 88, catalog: CATALOG })}<span>${label}</span></div>`,
     ).join("");
     const caption = [
       `#${i + 1}`,
@@ -45,6 +48,8 @@ const columns = params
       p.gender,
       p.outfit,
       p.hairColor ? `волосы ${p.hairStyle} ${p.hairColor}` : "без волос",
+      `убор ${p.headwear}`,
+      `оружие ${p.weapon}`,
     ].join(" · ");
     return `<figure><div class="views">${views}</div><figcaption>${caption}</figcaption></figure>`;
   })

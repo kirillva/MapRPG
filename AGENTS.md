@@ -4,11 +4,28 @@
 
 - Вся новая графика игры (персонажи, торсы, предметы, иконки) генерируется
   как **SVG** проектными скриптами и растеризуется для игры:
-  - `src/characters/` — послойная сборка персонажа «параметры → SVG»
-    (форма торса/головы-вариант, пол, волосы, одежда
-    none/armor/robe/tunic/chainmail, ракурсы `front`/`back`/`side`):
-    `params.ts` (типы/палитры/рандом), `torso.ts`, `outfit.ts`, `head.ts`,
-    `characterSvg.ts` (композиция слоёв torso→outfit→head);
+  - `src/characters/` — экипировочная система «параметры → SVG»
+    (форма торса/головы-вариант, пол, волосы, одежда, головной убор,
+    оружие в руках, ракурсы `front`/`back`/`side`):
+    `params.ts` (типы/палитры/рандом), `items.ts` (каталог убора/оружия),
+    `metrics.ts` (ЯКОРЯ ТЕЛА — единственная точка истины геометрии),
+    `body.ts` (торс+голова+кисти), `outfits.ts`, `headwear.ts`, `weapons.ts`,
+    `characterSvg.ts` (композиция слоёв: weapon-back → torso → outfit →
+    hands → headwear-back → head → headwear → weapon);
+  - **правило против хардкода**: предметы (одежда/убор/оружие) используют
+    только якоря метрик (плечи, линия пояса, контур головы, кисти) и мелкие
+    относительные офсеты; абсолютных координат в предметах не писать —
+    новая форма тела должна подстраивать все предметы автоматически;
+  - **система элементов** (`src/characters/items/`): один элемент = один
+    класс-наследник `ItemBase` (`items/base.ts`); контракт — по методу
+    рендера на вид (`renderFront`/`renderBack`/`renderLeft`/`renderRight`,
+    базовый класс ругается, если метод не переопределён); слои несут роль
+    z-порядка (`behind-body`/`body`/`behind-head`/`front`); общее — в
+    protected-хелперах базового класса (пояс, клипы, зеркало); апгрейды —
+    наследование (`class X extends Armor`); регистрация в `items/index.ts`
+    под константой id; характеристики и цвета (primary/secondary/accent,
+    hex) — в `data/items.csv` (разделитель `;`; пустая ячейка — дефолт
+    класса); каталог = `buildCatalog(csv)`; CSV-парсер — `src/utils/csv.ts`;
   - `scripts/make-svg-characters.ts` — пресеты модуля (base/defender/mage/town);
   - `scripts/make-random-characters.ts` — лист случайных персонажей со всеми
     4 ракурсами → `public/character-sheet.html` (визуальная оценка);

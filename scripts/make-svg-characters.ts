@@ -7,12 +7,14 @@
  *
  * Запуск: npx tsx scripts/make-svg-characters.ts
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { characterSvg } from "../src/characters/characterSvg";
 import type { CharacterParams } from "../src/characters/params";
+import { buildCatalog } from "../src/characters/items";
 
 const OUT_SRC = resolve(process.cwd(), "assets", "characters");
+const CATALOG = buildCatalog(readFileSync(resolve(process.cwd(), "data", "items.csv"), "utf8"));
 
 const PRESETS: Record<string, CharacterParams> = {
   base: {
@@ -23,8 +25,8 @@ const PRESETS: Record<string, CharacterParams> = {
     skin: "#e8b48c",
     hairColor: "#7a5230",
     hairStyle: "short",
-    outfitColor: "#e8b48c",
-    accentColor: "#6a4a2a",
+    headwear: "none",
+    weapon: "none",
   },
   defender: {
     torso: "standard",
@@ -34,8 +36,8 @@ const PRESETS: Record<string, CharacterParams> = {
     skin: "#e8b48c",
     hairColor: "#7a5230",
     hairStyle: "short",
-    outfitColor: "#9aa0a6",
-    accentColor: "#6a4a2a",
+    headwear: "none",
+    weapon: "none",
   },
   mage: {
     torso: "standard",
@@ -45,8 +47,8 @@ const PRESETS: Record<string, CharacterParams> = {
     skin: "#e8b48c",
     hairColor: "#7a5230",
     hairStyle: "short",
-    outfitColor: "#4a5a8c",
-    accentColor: "#7c8cc0",
+    headwear: "none",
+    weapon: "none",
   },
   town: {
     torso: "standard",
@@ -56,8 +58,8 @@ const PRESETS: Record<string, CharacterParams> = {
     skin: "#e8b48c",
     hairColor: "#7a5230",
     hairStyle: "short",
-    outfitColor: "#8a9a5a",
-    accentColor: "#6a4a2a",
+    headwear: "none",
+    weapon: "none",
   },
 };
 
@@ -65,7 +67,7 @@ mkdirSync(OUT_SRC, { recursive: true });
 
 for (const [name, params] of Object.entries(PRESETS)) {
   for (const view of ["front", "back", "side"] as const) {
-    writeFileSync(resolve(OUT_SRC, `${name}-${view}.svg`), characterSvg(params, view));
+    writeFileSync(resolve(OUT_SRC, `${name}-${view}.svg`), characterSvg(params, view, { catalog: CATALOG }));
     console.log(`${name}-${view}.svg`);
   }
 }

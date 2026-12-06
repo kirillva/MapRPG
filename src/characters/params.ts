@@ -3,12 +3,14 @@
  * Чистый модуль без зависимостей — общий для скриптов и рантайма игры.
  */
 
+import type { HeadwearItem, OutfitItem, WeaponItem } from "./items/types";
+
 export type TorsoShape = "broad" | "standard" | "narrow";
 export type HeadShape = "round" | "oval" | "square";
 export type Gender = "male" | "female";
 /** Причёска (если волосы есть). */
 export type HairStyle = "short" | "long" | "bob" | "bun";
-export type Outfit = "none" | "armor" | "robe" | "tunic" | "chainmail";
+export type Outfit = OutfitItem;
 export type View = "front" | "back" | "side";
 
 export interface CharacterParams {
@@ -25,10 +27,10 @@ export interface CharacterParams {
   hairColor: string | null;
   /** Причёска. */
   hairStyle: HairStyle;
-  /** Основной цвет одежды (залп торса при outfit != none). */
-  outfitColor: string;
-  /** Акцент: пояс/воротник/кольца кольчуги. */
-  accentColor: string;
+  /** Головной убор. */
+  headwear: HeadwearItem;
+  /** Оружие в руках. */
+  weapon: WeaponItem;
 }
 
 /** Контур всех частей (контракт стиля AGENTS.md). */
@@ -55,7 +57,6 @@ export const HAIR_STYLES: readonly HairStyle[] = ["short", "long", "bob", "bun"]
 export function randomCharacterParams(rnd: () => number): CharacterParams {
   const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rnd() * arr.length)];
   const outfit = pick(OUTFITS);
-  const tones = OUTFIT_TONES[outfit];
   const gender: Gender = rnd() < 0.5 ? "male" : "female";
   return {
     torso: pick(TORSO_SHAPES),
@@ -65,7 +66,7 @@ export function randomCharacterParams(rnd: () => number): CharacterParams {
     skin: pick(SKIN_TONES),
     hairColor: rnd() < 0.75 ? pick(HAIR_TONES) : null,
     hairStyle: gender === "male" ? "short" : pick(["long", "long", "bob", "bun", "short"]),
-    outfitColor: tones.length ? pick(tones) : "#00000000",
-    accentColor: pick(ACCENT_TONES),
+    headwear: rnd() < 0.4 ? "none" : pick(["hood", "hat", "helm"] as const),
+    weapon: rnd() < 0.4 ? "none" : pick(["swordShield", "bow", "staff"] as const),
   };
 }
