@@ -24,9 +24,13 @@ export const ATTACK_EFFECT_TTL_TICKS = 1;
 export class WorldState {
   tick = 0;
   effects: AttackEffect[] = [];
+  /** Версия состояния: инкремент при любом изменении (тики, эффекты) —
+   *  рендер перерисовывает оверлеи только по изменению версии. */
+  version = 0;
 
   pushAttackEffect(cells: Cell[], ttlTicks = ATTACK_EFFECT_TTL_TICKS): void {
     this.effects.push({ cells, sinceTick: this.tick, ttlTicks });
+    this.version += 1;
   }
 
   /**
@@ -39,6 +43,8 @@ export class WorldState {
 
   /** Убрать протухшие эффекты (после tick++). */
   prune(): void {
-    this.effects = this.activeEffects();
+    const active = this.activeEffects();
+    if (active.length !== this.effects.length) this.version += 1;
+    this.effects = active;
   }
 }

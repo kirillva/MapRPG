@@ -86,6 +86,8 @@ const blockedDebug = new BlockedCellsDebug(scene);
 const attackDebug = new AttackDebugView(scene);
 // жёлтая клетка = направление взгляда ГГ (сверка ориентации паттерна)
 const facingDebug = new AttackDebugView(scene, "#ffcc00", "facingDebug");
+// оверлеи перерисываются только при изменении version состояния, не каждый кадр
+let lastOverlayVersion = -1;
 const gridMesh = scene.getMeshByName(GRID_NAME);
 
 // паттерны атаки по оружию:sword — прямоугольник вперёд-влево
@@ -228,6 +230,7 @@ window.addEventListener("keydown", (event) => {
   if (event.code === "KeyO") {
     setDebugEnabled(!debugFlags.enabled);
     applyDebugFlags();
+    lastOverlayVersion = -1; // перерисовать оверлеи при новом состоянии видимости
   }
   if (event.code === "KeyF") {
     setFollow(!followCamera);
@@ -273,15 +276,19 @@ engine.runRenderLoop(() => {
   for (const agent of agents) {
     agent.view.sync(agent.character, dt);
   }
-  if (blockedDebug.visible) blockedDebug.update(world, hero.col, hero.row, 18);
-  // подсветка атаки — чистое чтение состояния (effect живёт в тиках)
-  if (attackDebug.visible) {
-    attackDebug.update(worldState.activeEffects().flatMap((e) => e.cells));
-  }
-  if (facingDebug.visible) {
-    const f = FACING_BY_POSE[hero.pose];
-    // клетка ПЕРЕД футпринтом: центр (col+1, row+1) плюс два шага взгляда
-    facingDebug.update([{ col: hero.col + 1 + 2 * f.dcol, row: hero.row + 1 + 2 * f.drow }]);
+  // отладочные оверлеи: перерисовка только при изменении состояния (version),
+  // а не каждый кадр — иначе лишняя геометрия-аллокация в рендер-цикле
+  if (worldState.version !== lastOverlayVersion) {
+    lastOverlayVersion = worldState.version;
+    if (blockedDebug.visible) blockedDebug.update(world, hero.col, hero.row, 18);
+    if (attackDebug.visible) {
+      attackDebug.update(worldState.activeEffects().flatMap((e) => e.cells));
+    }
+    if (facingDebug.visible) {
+      const f = FACING_BY_POSE[hero.pose];
+      // клетка ПЕРЕД футпринтом: центр (col+1, row+1) плюс два шага взгляда
+      facingDebug.update([{ col: hero.col + 1 + 2 * f.dcol, row: hero.row + 1 + 2 * f.drow }]);
+    }
   }
   // отладочный контур стоит логически: видно, пересекает ли спрайт границы
   updatePlayerOutline(playerOutline, hero.col, hero.row);

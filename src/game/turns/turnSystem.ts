@@ -37,6 +37,7 @@ export class TurnSystem {
     }
     // тик = действие игрока; эффекты живут в тиках
     this.state.tick += 1;
+    this.state.version += 1;
     this.state.prune();
   }
 
