@@ -109,6 +109,22 @@ describe("TurnSystem", () => {
     expect(world.canStand(target.col, target.row)).toBe(true);
   });
 
+  it("заблокированный шаг: позиция та же, взгляд повёрнут в сторону попытки", () => {
+    const world = new CharacterWorld();
+    const hero = new Character("hero", 10, 10, params, catalog);
+    hero.pose = "back";
+    // чужая зона накрывает front-шаг ГГ: new zone ГГ (8..10) ∩ zone npc (10..12)
+    const npc = new Character("npc", 10, 11, params, catalog);
+    world.add(hero);
+    world.add(npc);
+
+    const system = new TurnSystem(world, [hero], new Map(), () => undefined, new WorldState());
+    system.playerActed({ kind: "step", dcol: 0, drow: -1 }, hero);
+
+    expect(hero.row).toBe(10); // шаг заблокирован
+    expect(hero.pose).toBe("front"); // но взгляд повернулся
+  });
+
   it("wait ничего не меняет", () => {
     const world = new CharacterWorld();
     const hero = new Character("hero", 5, 5, params, catalog);

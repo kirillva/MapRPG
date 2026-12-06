@@ -5,6 +5,7 @@
  */
 import type { Character } from "../character/character";
 import type { CharacterWorld } from "../character/characterWorld";
+import { poseForStep } from "../player";
 import { attackCells, FACING_BY_POSE } from "../combat/attackPattern";
 import type { AttackPattern } from "../combat/attackPattern";
 import type { WorldState } from "../state";
@@ -46,6 +47,9 @@ export class TurnSystem {
     switch (action.kind) {
       case "step":
         actor.anim = "walk";
+        // взгляд следует за направлением ПОПЫТКИ шага, даже если шаг
+        // заблокирован непроходимой зоной: персонаж поворачивается, но стоит
+        actor.pose = poseForStep(action.dcol, action.drow);
         this.world.tryStep(actor, action.dcol, action.drow);
         break;
       case "attack": {
