@@ -164,6 +164,7 @@ export interface PerfPanelExtras {
 
 export interface PerfPanel {
   toggle(): void;
+  setVisible(visible: boolean): void;
   update(stats: PerfStats, extras: PerfPanelExtras): void;
   dispose(): void;
   readonly visible: boolean;
@@ -173,7 +174,7 @@ const mb = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2);
 
 /**
  * Отладочная панель метрик (правый верхний угол).
- * Открыта по умолчанию при ?perf=1, иначе переключается клавишей P.
+ * Открыта вместе с отладкой (defaultOpen), переключается клавишей P.
  */
 export function createPerfPanel(
   parent: HTMLElement,
@@ -192,6 +193,11 @@ export function createPerfPanel(
     },
     toggle(): void {
       visible = !visible;
+      element.style.display = visible ? "block" : "none";
+    },
+    setVisible(next: boolean): void {
+      if (next === visible) return;
+      visible = next;
       element.style.display = visible ? "block" : "none";
     },
     update(stats: PerfStats, extras: PerfPanelExtras): void {

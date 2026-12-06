@@ -60,9 +60,8 @@ if (!camera) {
 // БД карты: WASM sql.js и файл map.db подхватываются при первом запросе чанка
 initMapDb({ wasmUrl: SQL_WASM_URL });
 const hud = createHud(document.body);
-const perfPanel = createPerfPanel(document.body, {
-  defaultOpen: new URLSearchParams(window.location.search).has("perf"),
-});
+// панель метрик открыта вместе с отладкой (debugFlags по умолчанию true)
+const perfPanel = createPerfPanel(document.body, { defaultOpen: debugFlags.enabled });
 const perf = new PerfMonitor();
 const sceneInstrumentation = new SceneInstrumentation(scene);
 
@@ -230,6 +229,7 @@ window.addEventListener("keydown", (event) => {
   if (event.code === "KeyO") {
     setDebugEnabled(!debugFlags.enabled);
     applyDebugFlags();
+    perfPanel.setVisible(debugFlags.enabled); // панель метрик — часть отладки
     lastOverlayVersion = -1; // перерисовать оверлеи при новом состоянии видимости
   }
   if (event.code === "KeyF") {
