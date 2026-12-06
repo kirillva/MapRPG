@@ -27,6 +27,7 @@ import { Character } from "./game/character/character";
 import { CharacterView } from "./game/character/characterView";
 import { CharacterWorld } from "./game/character/characterWorld";
 import { BlockedCellsDebug } from "./game/character/blockedCellsDebug";
+import { HealthBarDebug } from "./game/character/healthBarDebug";
 import { FACING_BY_POSE, SWORD_PATTERN, type AttackPattern } from "./game/combat/attackPattern";
 import { WorldState } from "./game/state";
 import { AttackDebugView } from "./game/combat/attackDebugView";
@@ -85,6 +86,8 @@ const blockedDebug = new BlockedCellsDebug(scene);
 const attackDebug = new AttackDebugView(scene);
 // жёлтая клетка = направление взгляда ГГ (сверка ориентации паттерна)
 const facingDebug = new AttackDebugView(scene, "#ffcc00", "facingDebug");
+// шкалы здоровья над головой (отладка)
+const healthBars = new HealthBarDebug(scene);
 // оверлеи перерисываются только при изменении version состояния, не каждый кадр
 let lastOverlayVersion = -1;
 const gridMesh = scene.getMeshByName(GRID_NAME);
@@ -100,6 +103,7 @@ function applyDebugFlags(): void {
   blockedDebug.setEnabled(debugFlags.enabled);
   attackDebug.setEnabled(debugFlags.enabled);
   facingDebug.setEnabled(debugFlags.enabled);
+  healthBars.setEnabled(debugFlags.enabled);
   if (debugFlags.enabled) blockedDebug.update(world, hero.col, hero.row, 18);
 }
 
@@ -290,6 +294,9 @@ engine.runRenderLoop(() => {
       // она же начало координат паттерна (`@` в маске)
       facingDebug.update([{ col: hero.col + 1 + f.dcol, row: hero.row + 1 + f.drow }]);
     }
+    if (healthBars.visible) {
+      healthBars.update([hero, ...agents.map((a) => a.character)]);
+    }
   }
   // отладочный контур стоит логически: видно, пересекает ли спрайт границы
   updatePlayerOutline(playerOutline, hero.col, hero.row);
@@ -343,6 +350,7 @@ window.addEventListener("resize", () => {
   pressedDirections,
   attackDebug,
   facingDebug,
+  healthBars,
   attack,
   worldState,
   /** Снапшот состояния в памяти: позиции/pose/anim/tick/effects. */
