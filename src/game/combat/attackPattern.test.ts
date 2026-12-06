@@ -7,12 +7,12 @@ import {
 } from "./attackPattern";
 
 describe("rotateOffset", () => {
-  it("front: mask dy+ (вперёд) уходит в row- (вниз экрана)", () => {
-    expect(rotateOffset(1, 2, FACING_BY_POSE.front)).toEqual({ x: -1, y: -2 });
+  it("front (экранный вид, без отражения): dx+ = вправо, dy+ = вниз", () => {
+    expect(rotateOffset(1, 2, FACING_BY_POSE.front)).toEqual({ x: 1, y: -2 });
   });
 
-  it("back: mask без изменения (вперёд = row+)", () => {
-    expect(rotateOffset(1, 2, FACING_BY_POSE.back)).toEqual({ x: 1, y: 2 });
+  it("back: 180° (dx+ = влево, dy+ = вверх экрана)", () => {
+    expect(rotateOffset(1, 2, FACING_BY_POSE.back)).toEqual({ x: -1, y: 2 });
   });
 
   it("left: вперёд (0,1) уходит на запад (-1,0)", () => {
@@ -25,24 +25,24 @@ describe("rotateOffset", () => {
 });
 
 describe("attackCells", () => {
-  it("меч: 12 клеток вперёд-вправо (экранно влево при front)", () => {
+  it("меч: 12 клеток вперёд и влево по экрану (правая рука при front)", () => {
     const cells = attackCells(SWORD_PATTERN, 100, 100, FACING_BY_POSE.front);
     expect(cells.length).toBe(12);
-    // front: вперёд = row- (вниз экрана), вправо персонажа = col- экрана
+    // front: вперёд = row- (вниз экрана); меч в правой руке → экранно влево
     const cols = cells.map((c) => c.col);
     const rows = cells.map((c) => c.row);
     expect(Math.min(...cols)).toBe(98);
     expect(Math.max(...cols)).toBe(101);
-    expect(Math.min(...rows)).toBe(96);
-    expect(Math.max(...rows)).toBe(98);
+    expect(Math.min(...rows)).toBe(97);
+    expect(Math.max(...rows)).toBe(99);
   });
 
   it("back разворачивает паттерн на 180°", () => {
     const front = attackCells(SWORD_PATTERN, 100, 100, FACING_BY_POSE.front);
     const back = attackCells(SWORD_PATTERN, 100, 100, FACING_BY_POSE.back);
     expect(back.length).toBe(front.length);
-    // front (98,96) ↔ back (102,104)
-    expect(back.some((c) => c.col === 102 && c.row === 104)).toBe(true);
+    // front (98,97) ↔ back (102,103)
+    expect(back.some((c) => c.col === 102 && c.row === 103)).toBe(true);
   });
 
   it("'@' задаёт начало координат: маска смещается вместе с точкой взгляда", () => {
@@ -61,9 +61,9 @@ describe("attackCells", () => {
   it("цифра силы модулирует урон вокруг базы (×1.1..×1.9)", () => {
     const cells = attackCells(SWORD_PATTERN, 100, 100, FACING_BY_POSE.front);
     // меч: ближние ряды (цифра 3) → 3×1.3 = 3.9; кончик (цифра 2) → 3×1.2 = 3.6;
-    // front: вперёд = row- (вниз экрана), кончик дальше всего → row 96
-    const near = cells.filter((c) => c.row === 97 || c.row === 98);
-    const far = cells.filter((c) => c.row === 96);
+    // front: вперёд = row- (вниз экрана), кончик дальше всего → row 97
+    const near = cells.filter((c) => c.row === 98 || c.row === 99);
+    const far = cells.filter((c) => c.row === 97);
     expect(near.length).toBe(8);
     expect(far.length).toBe(4);
     for (const c of near) expect(c.damage).toBeCloseTo(3.9, 5);

@@ -286,8 +286,9 @@ engine.runRenderLoop(() => {
     }
     if (facingDebug.visible) {
       const f = FACING_BY_POSE[hero.pose];
-      // клетка ПЕРЕД футпринтом: центр (col+1, row+1) плюс два шага взгляда
-      facingDebug.update([{ col: hero.col + 1 + 2 * f.dcol, row: hero.row + 1 + 2 * f.drow }]);
+      // точка взгляда — передний ряд тела: центр (col+1, row+1) + 1 шаг;
+      // она же начало координат паттерна (`@` в маске)
+      facingDebug.update([{ col: hero.col + 1 + f.dcol, row: hero.row + 1 + f.drow }]);
     }
   }
   // отладочный контур стоит логически: видно, пересекает ли спрайт границы

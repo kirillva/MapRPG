@@ -55,8 +55,14 @@ export class TurnSystem {
       case "attack": {
         actor.anim = "attack";
         const facing = FACING_BY_POSE[actor.pose];
-        // центр футпринта (col..col+2), а не угловой anchor
-        const cells = attackCells(action.pattern, actor.col + 1, actor.row + 1, facing);
+        // начало отсчёта — точка взгляда: центр футпринта + 1 шаг вперёд
+        // (передний ряд тела); цифры маски считаются от неё
+        const cells = attackCells(
+          action.pattern,
+          actor.col + 1 + facing.dcol,
+          actor.row + 1 + facing.drow,
+          facing,
+        );
         this.state.pushAttackEffect(cells);
         for (const target of this.characters) {
           if (!target.alive) continue;
