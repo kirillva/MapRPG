@@ -16,9 +16,9 @@ import type { Character } from "./character";
 const RING_Y = 0.12;
 /** Сегментов в кольце (гладкость окружности из квадов). */
 const SEGMENTS = 24;
-/** Радиусы кольца: чуть наружу от футпринта 3×3 (полу-диагональ ~2.12). */
-const R_IN = 2.2;
-const R_OUT = 2.6;
+/** Радиусы кольца вокруг ОСНОВАНИЯ (нижняя средняя клетка футпринта). */
+const R_IN = 1.0;
+const R_OUT = 1.35;
 
 interface QuadBatch {
   positions: number[];
@@ -89,8 +89,9 @@ export class FactionRings {
       if (!character.alive) continue;
       const batch = batches.get(character.faction);
       if (!batch) continue;
-      // центр футпринта 3×3
-      addRing(batch, character.col + 1.5, character.row + 1.5);
+      // основание персонажа: центр нижней средней клетки футпринта 3×3
+      // (row+ = вверх экрана, низ = row)
+      addRing(batch, character.col + 1.5, character.row + 0.5);
     }
     for (const [id, mesh] of this.meshes) {
       const batch = batches.get(id);

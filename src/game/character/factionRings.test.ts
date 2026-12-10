@@ -47,6 +47,34 @@ describe("FactionRings", () => {
     }
   });
 
+  it("кольцо вокруг основания: центр — нижняя средняя клетка футпринта", () => {
+    const engine = createTestEngine();
+    const scene = new Scene(engine);
+    try {
+      const blue = new Character("blue", 10, 10, params, catalog, "blue");
+      const rings = new FactionRings(scene);
+      rings.update([blue]);
+      const pos = rings.meshOf("blue")!.getVerticesData("position")!;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (let i = 0; i < pos.length; i += 3) {
+        minX = Math.min(minX, pos[i]);
+        maxX = Math.max(maxX, pos[i]);
+        minZ = Math.min(minZ, pos[i + 2]);
+        maxZ = Math.max(maxZ, pos[i + 2]);
+      }
+      // центр кольца = (col+1.5, row+0.5) = (11.5, 10.5) — центр нижней
+      // средней клетки футпринта 10..12 × 10..12
+      expect((minX + maxX) / 2).toBeCloseTo(11.5, 5);
+      expect((minZ + maxZ) / 2).toBeCloseTo(10.5, 5);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
   it("выключается флагом отладки", () => {
     const engine = createTestEngine();
     const scene = new Scene(engine);
