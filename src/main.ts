@@ -148,6 +148,8 @@ for (const [i, spawned] of placer.place().entries()) {
   });
   world.add(spawned.character);
 }
+// ростер сцены для покадровых оверлеев (кольца сторон)
+const roster: Character[] = [hero, ...agents.map((a) => a.character)];
 applyDebugFlags();
 
 // TurnSystem: действие ГГ → ответы ИИ; смерть снимает с мира и прячет меш
@@ -288,6 +290,8 @@ engine.runRenderLoop(() => {
   for (const agent of agents) {
     agent.view.sync(agent.character, dt);
   }
+  // кольца сторон двигаются твином вместе со спрайтами — каждый кадр
+  factionRings.sync(roster, dt);
   // отладочные оверлеи: перерисовка только при изменении состояния (version),
   // а не каждый кадр — иначе лишняя геометрия-аллокация в рендер-цикле
   if (worldState.version !== lastOverlayVersion) {
@@ -304,9 +308,6 @@ engine.runRenderLoop(() => {
     }
     if (healthBars.visible) {
       healthBars.update([hero, ...agents.map((a) => a.character)]);
-    }
-    if (factionRings.visible) {
-      factionRings.update([hero, ...agents.map((a) => a.character)]);
     }
   }
   // отладочный контур стоит логически: видно, пересекает ли спрайт границы

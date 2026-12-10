@@ -22,53 +22,46 @@ const params: CharacterParams = {
 const catalog = buildCatalog("");
 
 describe("FactionRings", () => {
-  it("кольцо на сторону: вершины по мешам сторон", () => {
+  it("кольцо на персонажа: у основания, мёртвый скрыт", () => {
     const engine = createTestEngine();
     const scene = new Scene(engine);
     try {
       const blue = new Character("blue", 10, 10, params, catalog, "blue");
-      const red = new Character("red", 30, 10, params, catalog, "red");
       const dead = new Character("dead", 50, 10, params, catalog, "green");
-      dead.takeDamage(20);
       const rings = new FactionRings(scene);
-      rings.update([blue, red, dead]);
+      rings.setEnabled(true);
+      rings.sync([blue, dead], 1); // blend = 1: позиция сразу у цели
 
-      // два живых: по кольцу на сторону; зелёных нет (мёртвый пропущен)
-      expect(rings.meshOf("blue")!.getTotalVertices()).toBeGreaterThan(0);
-      expect(rings.meshOf("red")!.getTotalVertices()).toBeGreaterThan(0);
-      expect(rings.meshOf("green")!.getTotalVertices()).toBe(0);
-      // кольца одинаковой структуры: сегменты × квады
-      expect(rings.meshOf("blue")!.getTotalVertices()).toBe(
-        rings.meshOf("red")!.getTotalVertices(),
-      );
+      const ring = rings.ringOf(blue)!;
+      expect(ring.isVisible).toBe(true);
+      // основание: центр нижней средней клетки (col+1.5, row+0.5)
+      expect(ring.position.x).toBeCloseTo(11.5, 5);
+      expect(ring.position.z).toBeCloseTo(10.5, 5);
+
+      // персонаж умер: его кольцо скрывается
+      dead.takeDamage(20);
+      rings.sync([blue, dead], 1);
+      expect(rings.ringOf(dead)!.isVisible).toBe(false);
     } finally {
       scene.dispose();
       engine.dispose();
     }
   });
 
-  it("кольцо вокруг основания: центр — нижняя средняя клетка футпринта", () => {
+  it("твин: кольцо догоняет персонажа тем же blend, что и спрайт", () => {
     const engine = createTestEngine();
     const scene = new Scene(engine);
     try {
       const blue = new Character("blue", 10, 10, params, catalog, "blue");
       const rings = new FactionRings(scene);
-      rings.update([blue]);
-      const pos = rings.meshOf("blue")!.getVerticesData("position")!;
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minZ = Infinity;
-      let maxZ = -Infinity;
-      for (let i = 0; i < pos.length; i += 3) {
-        minX = Math.min(minX, pos[i]);
-        maxX = Math.max(maxX, pos[i]);
-        minZ = Math.min(minZ, pos[i + 2]);
-        maxZ = Math.max(maxZ, pos[i + 2]);
-      }
-      // центр кольца = (col+1.5, row+0.5) = (11.5, 10.5) — центр нижней
-      // средней клетки футпринта 10..12 × 10..12
-      expect((minX + maxX) / 2).toBeCloseTo(11.5, 5);
-      expect((minZ + maxZ) / 2).toBeCloseTo(10.5, 5);
+      rings.setEnabled(true);
+      rings.sync([blue], 1);
+      expect(rings.ringOf(blue)!.position.x).toBeCloseTo(11.5, 5);
+
+      blue.col += 8; // рывок логики; меш твинится
+      rings.sync([blue], 0.016); // blend = 0.016 * 18 = 0.288
+      // 11.5 + 8 * 0.288 = 13.804 — промежуточная позиция, не скачок
+      expect(rings.ringOf(blue)!.position.x).toBeCloseTo(13.804, 3);
     } finally {
       scene.dispose();
       engine.dispose();
@@ -81,12 +74,13 @@ describe("FactionRings", () => {
     try {
       const blue = new Character("blue", 10, 10, params, catalog, "blue");
       const rings = new FactionRings(scene);
-      rings.update([blue]);
+      rings.sync([blue], 1);
       expect(rings.visible).toBe(false);
       rings.setEnabled(true);
-      expect(rings.meshOf("blue")!.isVisible).toBe(true);
+      rings.sync([blue], 1);
+      expect(rings.ringOf(blue)!.isVisible).toBe(true);
       rings.setEnabled(false);
-      expect(rings.meshOf("blue")!.isVisible).toBe(false);
+      expect(rings.ringOf(blue)!.isVisible).toBe(false);
     } finally {
       scene.dispose();
       engine.dispose();
