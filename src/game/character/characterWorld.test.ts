@@ -57,4 +57,26 @@ describe("CharacterWorld", () => {
     expect(world.tryStep(a, 0, -1)).toBe(false);
     expect(world.canStand(WORLD_SIZE - 1, 0)).toBe(false);
   });
+
+  it("MapSource блокирует шаг: футпринт не входит в заблокированную клетку", () => {
+    // «вода»: row >= 15 непроходимы
+    const water = { isBlocked: (_col: number, row: number): boolean => row >= 15 };
+    const world = new CharacterWorld(water);
+    const a = new Character("a", 5, 12, params, catalog); // зона rows 12..14
+    world.add(a);
+
+    expect(world.canStand(20, 12)).toBe(true); // свободно и не заблокировано
+    expect(world.canStand(20, 13)).toBe(false); // футпринт дотягивается до row 15
+    expect(world.tryStep(a, 0, 1)).toBe(false);
+    expect(a.row).toBe(12);
+    expect(world.tryStep(a, 0, -1)).toBe(true); // от воды — свободно
+    expect(a.row).toBe(11);
+  });
+
+  it("по умолчанию карта пустая: поведение как без препятствий", () => {
+    const world = new CharacterWorld(); // без аргумента = EmptyMap
+    const a = new Character("a", 5, 5, params, catalog);
+    world.add(a);
+    expect(world.tryStep(a, 0, 1)).toBe(true);
+  });
 });

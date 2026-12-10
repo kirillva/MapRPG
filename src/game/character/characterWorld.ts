@@ -1,13 +1,19 @@
 /**
- * Мир персонажей: непроходимая зона персонажа — его 9 клеток (футпринт
+ * Сцена-занятость: непроходимая зона персонажа — его 9 клеток (футпринт
  * 3×3). В клетке не может быть двух персонажей: футпринты не пересекаются.
  * Своя зона снимается на время проверки шага — шаг «в себя же» разрешён.
+ * Статические препятствия карты приходят снаружи (MapSource); сама карта —
+ * всё ещё не весь мир: у сцены одна карта, миром владеет GameWorld.
  */
 import { WORLD_SIZE } from "../../config";
 import { PLAYER_FOOTPRINT } from "../player";
+import { EmptyMap, type MapSource } from "../mapSource";
 import type { Character } from "./character";
 
 export class CharacterWorld {
+  /** Статические препятствия карты; по умолчанию — пустая карта. */
+  constructor(private readonly map: MapSource = EmptyMap) {}
+
   /**
    * Занятость клеток с УЧЁТОМ ВЛАДЕЛЬЦЕВ: сколько персонажей держат клетку.
    * Простой Set ломался бы при пересечении зон (remove одного снимал бы
@@ -58,11 +64,17 @@ export class CharacterWorld {
     return (this.occupied.get(this.key(col, row)) ?? 0) > 0;
   }
 
-  /** Может ли персонаж стоять на (col, row): весь футпринт свободен. */
+  /** Может ли персонаж стоять на (col, row): весь футпринт свободен и не заблокирован картой. */
   canStand(col: number, row: number): boolean {
     const max = this.size - PLAYER_FOOTPRINT;
     if (col < 0 || row < 0 || col > max || row > max) return false;
-    return this.cells(col, row).every((cell) => (this.occupied.get(cell) ?? 0) === 0);
+    for (let dc = 0; dc < PLAYER_FOOTPRINT; dc++) {
+      for (let dr = 0; dr < PLAYER_FOOTPRINT; dr++) {
+        if (this.map.isBlocked(col + dc, row + dr)) return false;
+        if ((this.occupied.get(this.key(col + dc, row + dr)) ?? 0) !== 0) return false;
+      }
+    }
+    return true;
   }
 
   /**
