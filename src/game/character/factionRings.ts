@@ -1,8 +1,8 @@
 /**
- * Маркеры сторон на карте: цветное кольцо под футпринтом персонажа
+ * Маркеры сторон на карте: цветное кольцо вокруг основания персонажа
  * (отладка, общий флаг O). Цвет кольца — из реестра сторон (factions.ts);
- * перерисовка по версии состояния, не каждый кадр. Кольцо в группе 0 —
- * под персонажами (группа 1), спрайт его не перекрывает.
+ * перерисовка по версии состояния, не каждый кадр. Кольцо — деколь у ног
+ * (выше спрайта по y), торс его не перекрывает.
  */
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -12,13 +12,15 @@ import type { Scene } from "@babylonjs/core/scene";
 import { FACTIONS, type FactionId } from "../factions";
 import type { Character } from "./character";
 
-/** Высота кольца над отладочной сеткой. */
-const RING_Y = 0.12;
+/** Высота кольца: над спрайтом (PLAYER_Y = 0.15) — деколь у ног, чтобы
+ *  торс его не перекрывал. */
+const RING_Y = 0.16;
 /** Сегментов в кольце (гладкость окружности из квадов). */
 const SEGMENTS = 24;
-/** Радиусы кольца вокруг ОСНОВАНИЯ (нижняя средняя клетка футпринта). */
-const R_IN = 1.0;
-const R_OUT = 1.35;
+/** Радиусы кольца вокруг ОСНОВАНИЯ (нижняя средняя клетка футпринта):
+ *  компактное кольцо, тонкая полоса. */
+const R_IN = 0.7;
+const R_OUT = 0.95;
 
 interface QuadBatch {
   positions: number[];
@@ -64,7 +66,8 @@ export class FactionRings {
       mesh.material = material;
       mesh.position.y = RING_Y;
       mesh.isPickable = false;
-      mesh.renderingGroupId = 0; // под персонажами (группа 1)
+      mesh.renderingGroupId = 0; // группа не важна: ring выше спрайта по y,
+      // depth-тест рисует его поверх торса (деколь у ног)
       mesh.isVisible = false;
       this.meshes.set(def.id, mesh);
     }
