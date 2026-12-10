@@ -23,8 +23,8 @@ const catalog = buildCatalog("");
 describe("CharacterWorld", () => {
   it("футпринт 3×3 непроходим: чужая зона блокирует шаг", () => {
     const world = new CharacterWorld();
-    const a = new Character("a", 10, 10, params, catalog); // зона 10..12
-    const b = new Character("b", 14, 10, params, catalog); // зона 14..16
+    const a = new Character("a", 10, 10, params, catalog, "blue"); // зона 10..12
+    const b = new Character("b", 14, 10, params, catalog, "blue"); // зона 14..16
     world.add(a);
     world.add(b);
 
@@ -42,8 +42,8 @@ describe("CharacterWorld", () => {
 
   it("два персонажа не делят клетки: зоны не пересекаются", () => {
     const world = new CharacterWorld();
-    const a = new Character("a", 5, 5, params, catalog);
-    const b = new Character("b", 6, 5, params, catalog); // зоны 5..7 и 6..8 пересекаются
+    const a = new Character("a", 5, 5, params, catalog, "blue");
+    const b = new Character("b", 6, 5, params, catalog, "blue"); // зоны 5..7 и 6..8 пересекаются
     world.add(a);
     expect(world.canStand(6, 5)).toBe(false);
     expect(world.tryStep(b, 0, 0)).toBe(false);
@@ -51,7 +51,7 @@ describe("CharacterWorld", () => {
 
   it("за границы мира шаг не проходит", () => {
     const world = new CharacterWorld();
-    const a = new Character("a", 0, 0, params, catalog);
+    const a = new Character("a", 0, 0, params, catalog, "blue");
     world.add(a);
     expect(world.tryStep(a, -1, 0)).toBe(false);
     expect(world.tryStep(a, 0, -1)).toBe(false);
@@ -62,7 +62,7 @@ describe("CharacterWorld", () => {
     // «вода»: row >= 15 непроходимы
     const water = { isBlocked: (_col: number, row: number): boolean => row >= 15 };
     const world = new CharacterWorld(water);
-    const a = new Character("a", 5, 12, params, catalog); // зона rows 12..14
+    const a = new Character("a", 5, 12, params, catalog, "blue"); // зона rows 12..14
     world.add(a);
 
     expect(world.canStand(20, 12)).toBe(true); // свободно и не заблокировано
@@ -75,7 +75,7 @@ describe("CharacterWorld", () => {
 
   it("по умолчанию карта пустая: поведение как без препятствий", () => {
     const world = new CharacterWorld(); // без аргумента = EmptyMap
-    const a = new Character("a", 5, 5, params, catalog);
+    const a = new Character("a", 5, 5, params, catalog, "blue");
     world.add(a);
     expect(world.tryStep(a, 0, 1)).toBe(true);
   });

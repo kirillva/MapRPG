@@ -9,6 +9,7 @@ import { PLAYER_FOOTPRINT, poseForStep } from "../player";
 import { attackCells, FACING_BY_POSE } from "../combat/attackPattern";
 import type { AttackPattern } from "../combat/attackPattern";
 import type { WorldState } from "../state";
+import { canDamage, DEFAULT_RULES, type GameRules } from "../rules";
 import type { Action } from "./action";
 import type { Brain, BrainContext } from "./brain";
 
@@ -24,6 +25,7 @@ export class TurnSystem {
     private readonly brains: ReadonlyMap<Character, Brain>,
     private readonly attackPatternFor: (character: Character) => AttackPattern | undefined,
     private readonly state: WorldState,
+    private readonly rules: GameRules = DEFAULT_RULES,
     private readonly hooks: TurnSystemHooks = {},
   ) {}
 
@@ -67,6 +69,9 @@ export class TurnSystem {
         for (const target of this.characters) {
           // сам атакующий не бьёт себя; мёртвых пропускаем
           if (target === actor || !target.alive) continue;
+          // дружественный огонь — правило (rules): союзники/нейтралы
+          // неуязвимы, пока friendly fire не включён
+          if (!canDamage(this.rules, actor.faction, target.faction)) continue;
           // попадание — если ЛЮБАЯ клетка футпринта цели (3×3) задета
           // паттерном: персонаж занимает зону 3×3, а подсвечены клетки,
           // поэтому проверяем пересечение зоны с клетками, не якорь

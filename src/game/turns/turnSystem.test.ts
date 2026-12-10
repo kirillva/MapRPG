@@ -7,6 +7,7 @@ import { SWORD_PATTERN } from "../combat/attackPattern";
 import type { AttackPattern } from "../combat/attackPattern";
 import { TurnSystem } from "./turnSystem";
 import { WorldState } from "../state";
+import { DEFAULT_RULES } from "../rules";
 import type { Action } from "./action";
 import type { Brain, BrainContext } from "./brain";
 import { WanderBrain } from "../character/ai/wanderBrain";
@@ -61,8 +62,8 @@ describe("WanderBrain", () => {
 
   it("бьёт врага в радиусе, если оружие умеет атаковать", () => {
     const world = new CharacterWorld();
-    const ai = new Character("ai", 10, 10, aiParams, catalog, "ai");
-    const enemy = new Character("enemy", 12, 12, aiParams, catalog, "player");
+    const ai = new Character("ai", 10, 10, aiParams, catalog, "red");
+    const enemy = new Character("enemy", 12, 12, aiParams, catalog, "blue");
     world.add(ai);
     world.add(enemy);
     const brain = new WanderBrain(12345);
@@ -81,8 +82,8 @@ describe("WanderBrain", () => {
 
   it("не бьёт своего", () => {
     const world = new CharacterWorld();
-    const ai1 = new Character("ai1", 10, 10, aiParams, catalog, "ai");
-    const ai2 = new Character("ai2", 12, 12, aiParams, catalog, "ai");
+    const ai1 = new Character("ai1", 10, 10, aiParams, catalog, "green");
+    const ai2 = new Character("ai2", 12, 12, aiParams, catalog, "green");
     world.add(ai1);
     world.add(ai2);
     const brain = new WanderBrain(12345);
@@ -103,8 +104,8 @@ describe("WanderBrain", () => {
 describe("TurnSystem", () => {
   it("действие ГГ применяется, ИИ отвечает один раз", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog, "player");
-    const ai = new Character("ai", 14, 10, params, catalog, "ai");
+    const hero = new Character("hero", 10, 10, params, catalog, "blue");
+    const ai = new Character("ai", 14, 10, params, catalog, "red");
     world.add(hero);
     world.add(ai);
 
@@ -126,10 +127,10 @@ describe("TurnSystem", () => {
 
   it("атака бьёт по клеткам паттерна и убивает", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog, "player");
+    const hero = new Character("hero", 10, 10, params, catalog, "blue");
     // центр ГГ (11,11); front-паттерн бьёт в (11,9) — клетка перед краем
     // футпринта; зоны 3×3 при этом пересекаются на 2 ряда (учёт владельцев)
-    const target = new Character("target", 11, 9, params, catalog, "ai");
+    const target = new Character("target", 11, 9, params, catalog, "red");
     world.add(hero);
     world.add(target);
 
@@ -141,6 +142,7 @@ describe("TurnSystem", () => {
       new Map(),
       () => POINT_BLANKET,
       state,
+      DEFAULT_RULES,
       { onDeath: () => (deaths += 1) },
     );
 
@@ -171,10 +173,10 @@ describe("TurnSystem", () => {
 
   it("попадание по футпринту: цель, чья зона задета паттерном, получает урон", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog, "player");
+    const hero = new Character("hero", 10, 10, params, catalog, "blue");
     // POINT_BLANKET при front бьёт клетку (11,10)+(0,-1) = (11,9); цель стоит
     // так, что её зона 3×3 (9..11 × 7..9) накрывает эту клетку, а якорь — нет
-    const target = new Character("target", 9, 7, params, catalog, "ai");
+    const target = new Character("target", 9, 7, params, catalog, "red");
     world.add(hero);
     world.add(target);
 
@@ -187,10 +189,10 @@ describe("TurnSystem", () => {
 
   it("цель ловит одно попадание — сильнейшую задётую клетку, не сумму", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog, "player");
+    const hero = new Character("hero", 10, 10, params, catalog, "blue");
     // меч: точка взгляда (11,10), ряды 9/8 (цифра 3 → 3.9) и 7 (цифра 2 → 3.6);
     // цель (10,6): зона 10..12 × 6..8 накрывает ряды 7 и 8 → урон 3.9
-    const target = new Character("target", 10, 6, params, catalog, "ai");
+    const target = new Character("target", 10, 6, params, catalog, "red");
     world.add(hero);
     world.add(target);
 
@@ -202,10 +204,10 @@ describe("TurnSystem", () => {
 
   it("заблокированный шаг: позиция та же, взгляд повёрнут в сторону попытки", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 10, 10, params, catalog, "player");
+    const hero = new Character("hero", 10, 10, params, catalog, "blue");
     hero.pose = "back";
     // чужая зона накрывает front-шаг ГГ: new zone ГГ (8..10) ∩ zone npc (10..12)
-    const npc = new Character("npc", 10, 11, params, catalog, "ai");
+    const npc = new Character("npc", 10, 11, params, catalog, "red");
     world.add(hero);
     world.add(npc);
 
@@ -218,11 +220,44 @@ describe("TurnSystem", () => {
 
   it("wait ничего не меняет", () => {
     const world = new CharacterWorld();
-    const hero = new Character("hero", 5, 5, params, catalog, "player");
+    const hero = new Character("hero", 5, 5, params, catalog, "blue");
     world.add(hero);
     const system = new TurnSystem(world, [hero], new Map(), () => undefined, new WorldState());
     system.playerActed({ kind: "wait" }, hero);
     expect(hero.col).toBe(5);
     expect(hero.row).toBe(5);
+  });
+
+  it("FF off: blue не бьёт союзную green", () => {
+    const world = new CharacterWorld();
+    const hero = new Character("hero", 10, 10, params, catalog, "blue");
+    const ally = new Character("ally", 11, 9, params, catalog, "green");
+    world.add(hero);
+    world.add(ally);
+
+    const system = new TurnSystem(world, [hero, ally], new Map(), () => undefined, new WorldState());
+    system.playerActed({ kind: "attack", pattern: POINT_BLANKET }, hero);
+
+    expect(ally.stats.hp).toBe(20); // союзник неуязвим при FF off
+  });
+
+  it("FF on: blue бьёт союзную green", () => {
+    const world = new CharacterWorld();
+    const hero = new Character("hero", 10, 10, params, catalog, "blue");
+    const ally = new Character("ally", 11, 9, params, catalog, "green");
+    world.add(hero);
+    world.add(ally);
+
+    const system = new TurnSystem(
+      world,
+      [hero, ally],
+      new Map(),
+      () => undefined,
+      new WorldState(),
+      { friendlyFire: true },
+    );
+    system.playerActed({ kind: "attack", pattern: POINT_BLANKET }, hero);
+
+    expect(ally.stats.hp).toBe(12.5); // 20 - 7.5
   });
 });

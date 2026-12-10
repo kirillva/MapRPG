@@ -26,12 +26,12 @@ describe("HealthBarDebug", () => {
     const engine = createTestEngine();
     const scene = new Scene(engine);
     try {
-      const full = new Character("full", 10, 10, params, catalog);
-      const hurt = new Character("hurt", 20, 10, params, catalog);
+      const full = new Character("full", 10, 10, params, catalog, "blue");
+      const hurt = new Character("hurt", 20, 10, params, catalog, "blue");
       hurt.takeDamage(10); // 10/20 = 0.5 → жёлтый
-      const dying = new Character("dying", 30, 10, params, catalog);
+      const dying = new Character("dying", 30, 10, params, catalog, "blue");
       dying.takeDamage(16); // 4/20 = 0.2 → красный
-      const dead = new Character("dead", 40, 10, params, catalog);
+      const dead = new Character("dead", 40, 10, params, catalog, "blue");
       dead.takeDamage(20); // 0 hp → мёртвый, шкалы нет
       const bars = new HealthBarDebug(scene);
       bars.update([full, hurt, dying, dead]);
@@ -67,7 +67,7 @@ describe("HealthBarDebug", () => {
     const engine = createTestEngine();
     const scene = new Scene(engine);
     try {
-      const hero = new Character("hero", 10, 10, params, catalog);
+      const hero = new Character("hero", 10, 10, params, catalog, "blue");
       const bars = new HealthBarDebug(scene);
       bars.update([hero]);
       expect(bars.visible).toBe(false);

@@ -1,11 +1,12 @@
 /**
  * Блуждание + охота на чужих: раз в 7–27 ответов мира случайный шаг или
  * ожидание; если враг в радиусе 3 клеток от центра — атака (если оружие
- * умеет бить). Своя/чужая — по faction ("player" vs "ai").
+ * умеет бить). Своя/чужая — по связям сторон из реестра (factions.ts).
  * Seeded-ГСЧ — поведение детерминировано.
  */
 import { mulberry32 } from "../../../map/generate";
 import { PLAYER_FOOTPRINT } from "../../player";
+import { isEnemy } from "../../factions";
 import type { BrainContext } from "../../turns/brain";
 import type { Action } from "../../turns/action";
 import { AIBrain } from "./aiBrain";
@@ -40,15 +41,15 @@ export class WanderBrain extends AIBrain {
     return { kind: "step", dcol, drow };
   }
 
-  /** Найти врага (другая faction) в радиусе DETECT_RANGE от центра. */
+  /** Найти врага (связь enemy из реестра сторон) в радиусе DETECT_RANGE от центра. */
   private findEnemy(ctx: BrainContext): boolean {
     const self = ctx.self;
     const centerX = self.col + PLAYER_FOOTPRINT / 2;
     const centerZ = self.row + PLAYER_FOOTPRINT / 2;
-    // перебрать всех персонажей, найти врага в радиусе
+    // перебрать всех персонажей, найти врага в радиусе (связи из реестра)
     for (const other of ctx.allCharacters()) {
       if (other === self || !other.alive) continue;
-      if (other.faction === self.faction) continue; // свой
+      if (!isEnemy(self.faction, other.faction)) continue; // свой/нейтрал
       const dx = Math.abs(other.col + PLAYER_FOOTPRINT / 2 - centerX);
       const dz = Math.abs(other.row + PLAYER_FOOTPRINT / 2 - centerZ);
       if (dx <= DETECT_RANGE && dz <= DETECT_RANGE) return true;

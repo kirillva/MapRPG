@@ -30,6 +30,7 @@ import { BlockedCellsDebug } from "./game/character/blockedCellsDebug";
 import { HealthBarDebug } from "./game/character/healthBarDebug";
 import { FACING_BY_POSE, SWORD_PATTERN, type AttackPattern } from "./game/combat/attackPattern";
 import { WorldState } from "./game/state";
+import { DEFAULT_RULES } from "./game/rules";
 import { AttackDebugView } from "./game/combat/attackDebugView";
 import { PlayerBrain } from "./game/character/playerBrain";
 import { WanderBrain } from "./game/character/ai/wanderBrain";
@@ -76,7 +77,7 @@ const catalog = currentCatalog();
 // старт по центру карты: центр футпринта (col + FOOTPRINT/2) попадает в центр клетки
 const playerStart = WORLD_SIZE / 2 - Math.floor(PLAYER_FOOTPRINT / 2);
 // ГГ — персонаж из сохранённых настроек редактора
-const hero = new Character("hero", playerStart, playerStart, loadParams(), catalog, "player");
+const hero = new Character("hero", playerStart, playerStart, loadParams(), catalog, "blue");
 const heroBrain = new PlayerBrain();
 const heroView = new CharacterView(scene, hero, "player");
 const playerOutline = createPlayerOutline(scene);
@@ -137,7 +138,7 @@ for (let i = 0; i < AI_COUNT; i++) {
   const rnd = mulberry32(5000 + i);
   const params = randomCharacterParams(rnd);
   const { col, row } = spots[i];
-  const character = new Character(`ai${i}`, col, row, params, catalog);
+  const character = new Character(`ai${i}`, col, row, params, catalog, "red");
   agents.push({
     brain: new WanderBrain(7000 + i),
     view: new CharacterView(scene, character, `ai${i}`),
@@ -157,6 +158,7 @@ const turnSystem = new TurnSystem(
   brains,
   (character) => ATTACK_PATTERNS[character.params.weapon],
   worldState,
+  DEFAULT_RULES,
   {
     onDeath: (character) => {
       if (character === hero) heroView.hide();
@@ -365,12 +367,14 @@ window.addEventListener("resize", () => {
         hp: hero.stats.hp,
         alive: hero.alive,
         anim: hero.anim,
+        faction: hero.faction,
       },
       agents: agents.map((a) => ({
         col: a.character.col,
         row: a.character.row,
         alive: a.character.alive,
         anim: a.character.anim,
+        faction: a.character.faction,
       })),
     };
   },
