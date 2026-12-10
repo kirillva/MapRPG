@@ -31,14 +31,15 @@ export const CHUNK_GEOMETRY_BYTES =
   TILES_PER_CHUNK_SIDE * TILES_PER_CHUNK_SIDE * 6 * 4;
 
 /**
- * Детерминированный per-tile tint: множитель цвета вершин в [0.88, 1.0].
- * Лёгкий разброс поверх одинаковых текстур убивает «калейдоскоп» повторений.
+ * Детерминированный per-tile tint: множитель цвета вершин в [0.96, 1.0].
+ * Лёгкий разброс поверх текстур; структуру ландшафта дают поля value-noise
+ * (семьи оттенков), поэтому tint держим почти незаметным.
  */
 function tileTint(tileRow: number, tileCol: number): { r: number; g: number; b: number } {
   let h = (Math.imul(tileRow + 1, 73856093) ^ Math.imul(tileCol + 1, 19349663)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x2545f491) >>> 0;
   h = (Math.imul(h ^ (h >>> 13), 0x32654961) ^ 0x9e3779b9) >>> 0;
-  const span = 0.12;
+  const span = 0.04;
   return {
     r: 1 - span + ((h & 0x3ff) / 0x3ff) * span,
     g: 1 - span + (((h >>> 10) & 0x3ff) / 0x3ff) * span,

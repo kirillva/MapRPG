@@ -2,12 +2,12 @@
  * Сборка атласа тайлов public/tileset.png из SVG-земли (правило проекта:
  * графика через SVG, см. AGENTS.md).
  *
- * Раскладка (8 колонок × 2 строки, cell = row * 8 + col, cell = ID тайла):
- * - cell 0..12  — поверхность земли: SVG-варианты (assets/tiles/),
- *                 растеризуются resvg в 32×32;
- * - cell 13..15 — пустые резервы;
- * - legacy-типы 16..18 (вода/песок/камень) в палитре зарезервированы,
- *   но ячеек в атласе ещё нет: вернутся со слоями как SVG.
+ * Раскладка (8 колонок × 4 строки, cell = row * 8 + col, cell = ID тайла):
+ * - cell 0..15  — поверхность земли: трава 0..11, земля 12..14, тропа 15
+ *                 (SVG из assets/tiles/, растеризуются resvg в 32×32);
+ * - cell 16..18 — зарезервировано под воду/песок/камень (арт вернётся
+ *                 со слоями как SVG; ячейки пока пустые);
+ * - cell 19..31 — пустые резервы.
  *
  * Запуск: npm run build-tileset
  */
@@ -18,13 +18,13 @@ import { PNG } from "pngjs";
 
 const TILE_SIZE = 32;
 const ATLAS_COLS = 8;
-const ATLAS_ROWS = 2;
+const ATLAS_ROWS = 4;
 
 const SVG_DIR = resolve(process.cwd(), "assets", "tiles");
 const OUT_PATH = resolve(process.cwd(), "public", "tileset.png");
 
-/** Количество ячеек земли = количество SVG-вариантов (ID 0..12). */
-const GROUND_CELLS = 13;
+/** Количество ячеек земли = трава 0..11 + земля 12..14 + тропа 15. */
+const GROUND_CELLS = 16;
 
 /** Растеризует SVG-тайл земли в чистый RGBA-буфер 32×32. */
 function rasterSvgToTile(svgPath: string): Uint8Array {

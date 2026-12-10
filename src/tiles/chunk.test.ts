@@ -24,7 +24,7 @@ describe("tileChunkFromTiles", () => {
 
   it("отклоняет недопустимые ID", () => {
     const data = tiles();
-    data[123] = 13; // резервный ID вне палитры
+    data[123] = 19; // ID за резервом палитры
     expect(() => tileChunkFromTiles(data)).toThrow(RangeError);
     const data2 = tiles();
     data2[0] = 255;

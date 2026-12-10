@@ -70,18 +70,38 @@ describe("generateChunk", () => {
     }
   });
 
-  it("распределение тайлов примерно равномерное", () => {
+  it("структура: соседние травяные тайлы часто одной семьи (пятна, не доска)", () => {
     const chunk = generateChunk(2026, 9, 9);
-    const counts = new Array<number>(GROUND_TILE_COUNT).fill(0);
+    const w = chunk.width;
+    let pairs = 0;
+    let sameFamily = 0;
+    for (let z = 0; z < chunk.height; z++) {
+      for (let x = 0; x < w - 1; x++) {
+        const a = chunk.tiles[z * w + x];
+        const b = chunk.tiles[z * w + x + 1];
+        if (a >= 12 || b >= 12) continue; // земля/тропа вне сравнения
+        pairs++;
+        if (Math.floor(a / 3) === Math.floor(b / 3)) sameFamily++;
+      }
+    }
+    expect(pairs).toBeGreaterThan(0);
+    // случайная раскраска давала бы ~1/4 совпадений; пятна должны давать >>
+    expect(sameFamily / pairs).toBeGreaterThan(0.7);
+  });
+
+  it("доли земли и тропы в разумных пределах", () => {
+    const chunk = generateChunk(2026, 9, 9);
+    const total = chunk.tiles.length;
+    let dirt = 0;
+    let path = 0;
     for (const id of chunk.tiles) {
-      counts[id]++;
+      if (id >= 12 && id <= 14) dirt++;
+      else if (id === 15) path++;
     }
-    // Ожидание: ~770 на вариант (10000/13), σ ≈ 27. Диапазон 550–1000 —
-    // флейкать не может, но сломанный ГСЧ (константа, перекос) поймает.
-    for (let id = 0; id < GROUND_TILE_COUNT; id++) {
-      expect(counts[id]).toBeGreaterThan(550);
-      expect(counts[id]).toBeLessThan(1000);
-    }
+    expect(dirt / total).toBeGreaterThan(0.02);
+    expect(dirt / total).toBeLessThan(0.35);
+    expect(path / total).toBeGreaterThan(0.005);
+    expect(path / total).toBeLessThan(0.15);
   });
 
   it("сгенерированный чанк проходит валидацию формата", () => {

@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  DIRT_TILE_IDS,
+  GRASS_FAMILIES,
+  GRASS_TILE_COUNT,
+  GRASS_VARIANTS_PER_FAMILY,
   GROUND_TILE_COUNT,
-  GROUND_VARIANTS,
+  PATH_TILE_ID,
   TILE_TYPES,
   getTileType,
+  grassFamily,
+  grassTileId,
   isTileId,
 } from "./palette";
 
@@ -11,7 +17,7 @@ const GROUND_IDS = Array.from({ length: GROUND_TILE_COUNT }, (_, id) => id);
 const LEGACY_IDS = [16, 17, 18];
 
 describe("палитра", () => {
-  it("земля: ID 0..GROUND_TILE_COUNT-1, cell = id", () => {
+  it("поверхность: ID 0..15 (трава 0..11 + земля 12..14 + тропа 15), cell = id", () => {
     const ground = TILE_TYPES.filter((type) => GROUND_IDS.includes(type.id));
     expect(ground.length).toBe(GROUND_TILE_COUNT);
     ground.forEach((type, index) => {
@@ -19,7 +25,20 @@ describe("палитра", () => {
       expect(type.cell).toBe(index);
       expect(type.name).toBe(`ground-${index}`);
     });
-    expect(GROUND_VARIANTS.length).toBe(GROUND_TILE_COUNT);
+    expect(GRASS_TILE_COUNT).toBe(GRASS_FAMILIES.length * GRASS_VARIANTS_PER_FAMILY);
+    expect(GRASS_TILE_COUNT).toBe(12);
+    expect(DIRT_TILE_IDS).toEqual([12, 13, 14]);
+    expect(PATH_TILE_ID).toBe(15);
+  });
+
+  it("ID травы: семья × 3 + вариант; семья обратима", () => {
+    for (let family = 0; family < GRASS_FAMILIES.length; family++) {
+      for (let variant = 0; variant < GRASS_VARIANTS_PER_FAMILY; variant++) {
+        const id = grassTileId(family, variant);
+        expect(id).toBe(family * GRASS_VARIANTS_PER_FAMILY + variant);
+        expect(grassFamily(id)).toBe(family);
+      }
+    }
   });
 
   it("legacy-типы 16..18 зарезервированы", () => {
@@ -49,22 +68,21 @@ describe("getTileType", () => {
   });
 
   it("бросает RangeError для неизвестного ID", () => {
-    expect(() => getTileType(13)).toThrow(RangeError); // резерв
-    expect(() => getTileType(19)).toThrow(RangeError);
+    expect(() => getTileType(19)).toThrow(RangeError); // за резервом
+    expect(() => getTileType(32)).toThrow(RangeError);
     expect(() => getTileType(-1)).toThrow(RangeError);
     expect(() => getTileType(1.5)).toThrow(RangeError);
   });
 });
 
 describe("isTileId", () => {
-  it("принимает ID земли и legacy", () => {
+  it("принимает ID поверхности и legacy", () => {
     for (const id of [...GROUND_IDS, ...LEGACY_IDS]) {
       expect(isTileId(id)).toBe(true);
     }
   });
 
   it("отклоняет всё остальное", () => {
-    expect(isTileId(13)).toBe(false);
     expect(isTileId(19)).toBe(false);
     expect(isTileId(255)).toBe(false);
     expect(isTileId(-1)).toBe(false);

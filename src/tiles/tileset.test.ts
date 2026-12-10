@@ -3,17 +3,24 @@ import { TILESET_COLS, TILESET_ROWS, TILESET_TILE_SIZE, tilesetCell, tilesetCell
 import { TILE_TYPES } from "./palette";
 
 describe("tilesetCellRect", () => {
-  it("первая ячейка занимает левую восьмую первой строки", () => {
-    expect(tilesetCellRect(0)).toEqual({ u0: 0, v0: 0, u1: 0.125, v1: 0.5 });
+  it("первая ячейка занимает левую восьмую первой строки (V инвертирован + inset)", () => {
+    const rect = tilesetCellRect(0);
+    expect(rect.u0).toBeCloseTo(0.5 / 256, 9);
+    expect(rect.u1).toBeCloseTo(0.125 - 0.5 / 256, 9);
+    expect(rect.v0).toBeCloseTo(0.75 + 0.5 / 128, 9);
+    expect(rect.v1).toBeCloseTo(1 - 0.5 / 128, 9);
   });
 
   it("ячейка 8 (ground-8) — левая восьмая второй строки", () => {
-    expect(tilesetCellRect(8)).toEqual({ u0: 0, v0: 0.5, u1: 0.125, v1: 1 });
+    const rect = tilesetCellRect(8);
+    expect(rect.u0).toBeCloseTo(0.5 / 256, 9);
+    expect(rect.u1).toBeCloseTo(0.125 - 0.5 / 256, 9);
+    expect(rect.v0).toBeCloseTo(0.5 + 0.5 / 128, 9);
+    expect(rect.v1).toBeCloseTo(0.75 - 0.5 / 128, 9);
   });
 
-  it("ячейки типов палитры земли попадают в занятую часть атласа", () => {
+  it("ячейки типов палитры попадают в границы атласа", () => {
     for (const type of TILE_TYPES) {
-      if (type.id > 12) continue; // legacy-ячеек в атласе пока нет
       const rect = tilesetCellRect(type.cell);
       expect(rect.u0).toBeGreaterThanOrEqual(0);
       expect(rect.u1).toBeLessThanOrEqual(1);
@@ -22,10 +29,14 @@ describe("tilesetCellRect", () => {
     }
   });
 
-  it("атлас: две строки по восемь ячеек, размер ячейки 32 px", () => {
+  it("атлас: четыре строки по восемь ячеек, размер ячейки 32 px", () => {
     expect(TILESET_TILE_SIZE).toBe(32);
     expect(TILESET_COLS).toBe(8);
-    expect(TILESET_ROWS).toBe(2);
+    expect(TILESET_ROWS).toBe(4);
+    // все ID палитры влезают в сетку ячеек
+    for (const type of TILE_TYPES) {
+      expect(type.cell).toBeLessThan(TILESET_COLS * TILESET_ROWS);
+    }
   });
 
   it("ячейка = ID типа", () => {
