@@ -37,8 +37,7 @@ import { WanderBrain } from "./game/character/ai/wanderBrain";
 import type { AIBrain } from "./game/character/ai/aiBrain";
 import { TurnSystem } from "./game/turns/turnSystem";
 import type { Brain } from "./game/turns/brain";
-import { randomCharacterParams } from "./characters/params";
-import { mulberry32 } from "./map/generate";
+import { spawnPlacer } from "./game/spawn";
 import { currentCatalog, initCharacterRuntime, loadParams } from "./characters/runtime";
 import { initMapDb } from "./map/mapDb";
 import { SQL_WASM_URL } from "./map/wasmAsset";
@@ -119,32 +118,29 @@ function attack(): void {
 const world = new CharacterWorld();
 world.add(hero);
 
-// ИИ-персонажи: блуждание, случайная внешность (seeded).
-// Спавн решёткой с шагом 8: зоны 3×3 не пересекаются и оставляют проходы,
-// по которым может ходить игрок.
-const AI_COUNT = 100;
-const SPOT_STEP = 8;
-const spots: { col: number; row: number }[] = [];
-for (let gy = 0; gy < 11 && spots.length < AI_COUNT; gy++) {
-  for (let gx = 0; gx < 11 && spots.length < AI_COUNT; gx++) {
-    const col = playerStart + (gx - 5) * SPOT_STEP;
-    const row = playerStart + (gy - 5) * SPOT_STEP;
-    if (col === playerStart && row === playerStart) continue; // клетка ГГ
-    spots.push({ col, row });
-  }
-}
+// ИИ-персонажи: размещение — внешний хелпер (CharacterPlacer), ядро сцены
+// не спавнит никого само. Решётка с шагом 8: зоны 3×3 не пересекаются и
+// оставляют проходы, по которым может ходить игрок. Смесь сторон red/green.
+const placer = spawnPlacer(
+  {
+    seed: 5000,
+    count: 100,
+    redRatio: 0.7,
+    origin: { col: playerStart, row: playerStart },
+    grid: 11,
+    step: 8,
+    exclude: { col: playerStart, row: playerStart },
+  },
+  catalog,
+);
 const agents: { brain: AIBrain; view: CharacterView; character: Character }[] = [];
-for (let i = 0; i < AI_COUNT; i++) {
-  const rnd = mulberry32(5000 + i);
-  const params = randomCharacterParams(rnd);
-  const { col, row } = spots[i];
-  const character = new Character(`ai${i}`, col, row, params, catalog, "red");
+for (const [i, spawned] of placer.place().entries()) {
   agents.push({
     brain: new WanderBrain(7000 + i),
-    view: new CharacterView(scene, character, `ai${i}`),
-    character,
+    view: new CharacterView(scene, spawned.character, `ai${i}`),
+    character: spawned.character,
   });
-  world.add(character);
+  world.add(spawned.character);
 }
 applyDebugFlags();
 
