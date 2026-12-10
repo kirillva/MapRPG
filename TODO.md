@@ -47,3 +47,19 @@
 
 Не начато (продакшен): атлас персонажей + манифест (UV-ячейка, вариант) +
 слитный меш ростера (1 draw call на 50–100 персонажей) + конфиг-ростер.
+
+## 5. Стороны и мир: бэклог (2026-12-10)
+
+Реализовано: реестр сторон (`game/factions.ts`), правила отдельно
+(`game/rules.ts`, friendly fire), `MapSource` (препятствия снаружи),
+внешний спавн (`game/spawn.ts` / `CharacterPlacer`), `GameWorld` над
+`BattleScene`, кольца сторон (`factionRings`).
+
+Бэклог:
+- coloring зон `blockedDebug` цветом стороны владельца;
+- разделение сущность ↔ placement (entityId → клетки сцены) — нужно для
+  второй карты/переходов (`GameWorld.setScene`);
+- переключатель friendly fire в UI (rules.friendlyFire → debug-клавиша / ?ff=1);
+- `MapSource` из map.db/тайлсета (проходимость по типу тайла);
+- брейном-спавнер как вторая реализация `CharacterPlacer`;
+- легенда сторон в HUD.
