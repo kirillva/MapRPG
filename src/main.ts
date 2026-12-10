@@ -31,6 +31,8 @@ import { HealthBarDebug } from "./game/character/healthBarDebug";
 import { FACING_BY_POSE, SWORD_PATTERN, type AttackPattern } from "./game/combat/attackPattern";
 import { WorldState } from "./game/state";
 import { DEFAULT_RULES } from "./game/rules";
+import { BattleScene } from "./game/scene";
+import { GameWorld } from "./game/world";
 import { AttackDebugView } from "./game/combat/attackDebugView";
 import { PlayerBrain } from "./game/character/playerBrain";
 import { WanderBrain } from "./game/character/ai/wanderBrain";
@@ -111,7 +113,7 @@ function applyDebugFlags(): void {
 function attack(): void {
   const pattern = ATTACK_PATTERNS[hero.params.weapon];
   if (!pattern) return;
-  turnSystem.playerActed({ kind: "attack", pattern }, hero);
+  game.act({ kind: "attack", pattern }, hero);
 }
 
 // мир занятости: зона футпринта персонажа непроходима для остальных
@@ -162,6 +164,10 @@ const turnSystem = new TurnSystem(
     },
   },
 );
+
+// Мир: тонкий оркестратор над сценой (одна карта); правила и act() — через него
+const battle = new BattleScene(world, turnSystem, worldState);
+const game = new GameWorld(DEFAULT_RULES, battle);
 
 let followCamera = true;
 /** Упреждение камеры при следовании, клеток впереди. */
@@ -273,7 +279,7 @@ engine.runRenderLoop(() => {
   // мир «ждёт» игрока: действие ГГ → ответы ИИ через TurnSystem;
   // views твинят меши и меняют позы каждый кадр
   const heroAction = heroBrain.update(dt);
-  if (heroAction) turnSystem.playerActed(heroAction, hero);
+  if (heroAction) game.act(heroAction, hero);
   heroView.sync(hero, dt);
   for (const agent of agents) {
     agent.view.sync(agent.character, dt);
@@ -351,6 +357,7 @@ window.addEventListener("resize", () => {
   healthBars,
   attack,
   worldState,
+  game,
   /** Снапшот состояния в памяти: позиции/pose/anim/tick/effects. */
   dump(): unknown {
     return {
