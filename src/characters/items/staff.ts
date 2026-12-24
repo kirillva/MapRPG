@@ -27,8 +27,15 @@ export class Staff extends ItemBase {
 
 
 
+  /** Точка на оси посоха на заданной высоте (кисти держат ось). */
+  private pointOnShaft(s: { x1: number; y1: number; x2: number; y2: number }, y: number): { x: number; y: number } {
+    const t = (y - s.y1) / (s.y2 - s.y1);
+    return { x: s.x1 + (s.x2 - s.x1) * t, y };
+  }
+
   private rod(m: BodyMetrics, c: ItemPalette): ItemLayer[] {
     const s = this.shaft(m);
+    const hand = m.view === "side" ? m.torso.nearHand : m.torso.handRight;
     const w = 3;
     return this.layer(
       "weaponRight",
@@ -36,6 +43,11 @@ export class Staff extends ItemBase {
         `<rect x="${s.x1}" y="${s.y1 - w / 2}" width="${s.len}" height="${w}" rx="${w / 2}" fill="${c.primary}" stroke="${OUTLINE}" stroke-width="${LINE}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
         `<circle cx="${s.x2}" cy="${s.y2 - 1}" r="2.6" fill="${c.accent}" stroke="${OUTLINE}" stroke-width="${LINE}"/>`,
       ].join("\n  "),
+      {
+        // посох двуручный: обе кисти на оси (нижняя и выше по древку)
+        handRight: this.pointOnShaft(s, hand.y),
+        handLeft: this.pointOnShaft(s, hand.y - 9),
+      },
     );
   }
 

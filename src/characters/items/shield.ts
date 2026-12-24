@@ -22,7 +22,9 @@ export class Shield extends ItemBase {
 
   private profile(m: BodyMetrics, c: ItemPalette, side: "front" | "back"): ItemLayer[] {
     const hand = m.view === "side" ? m.torso.nearHand : m.torso.handLeft;
-    return this.layer("weaponLeft", this.shield(hand, c, side));
+    return this.layer("weaponLeft", this.shield(hand, c, side), {
+      handLeft: { x: hand.x, y: hand.y },
+    });
   }
 
   renderFront(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {

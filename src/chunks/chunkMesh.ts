@@ -4,11 +4,17 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
-import { CHUNK_SIZE, TILE_SIZE, TILES_PER_CHUNK_SIDE } from "../config";
+import { CHUNK_SIZE, MAP_SEED, TILE_SIZE, TILES_PER_CHUNK_SIDE } from "../config";
+import { groundColorAt } from "../map/groundField";
 import type { TileChunk } from "../tiles/chunk";
-import { TILESET_URL, tilesetCell, tilesetCellRect } from "../tiles/tileset";
 
 export const CHUNK_MESH_PREFIX = "chunk_";
+
+/** Мировая бесшовная текстура-деталь поверхности (пиксель-арт 512×512). */
+export const GROUND_DETAIL_URL = "ground-detail.png";
+
+/** Сколько тайлов мира приходится на один повтор текстуры-детали. */
+export const GROUND_DETAIL_SPAN = 32;
 
 /** Имя меша чанка — оно же ключ в ChunkManager. */
 export function chunkMeshName(row: number, col: number): string {
@@ -31,26 +37,10 @@ export const CHUNK_GEOMETRY_BYTES =
   TILES_PER_CHUNK_SIDE * TILES_PER_CHUNK_SIDE * 6 * 4;
 
 /**
- * Детерминированный per-tile tint: множитель цвета вершин в [0.96, 1.0].
- * Лёгкий разброс поверх текстур; структуру ландшафта дают поля value-noise
- * (семьи оттенков), поэтому tint держим почти незаметным.
- */
-function tileTint(tileRow: number, tileCol: number): { r: number; g: number; b: number } {
-  let h = (Math.imul(tileRow + 1, 73856093) ^ Math.imul(tileCol + 1, 19349663)) >>> 0;
-  h = Math.imul(h ^ (h >>> 15), 0x2545f491) >>> 0;
-  h = (Math.imul(h ^ (h >>> 13), 0x32654961) ^ 0x9e3779b9) >>> 0;
-  const span = 0.04;
-  return {
-    r: 1 - span + ((h & 0x3ff) / 0x3ff) * span,
-    g: 1 - span + (((h >>> 10) & 0x3ff) / 0x3ff) * span,
-    b: 1 - span + (((h >>> 20) & 0x3ff) / 0x3ff) * span,
-  };
-}
-
-/**
- * Один unlit-материал на все мешы чанков: текстура тайлсета идёт в emissive
- * (света в сцене нет), сэмплинг NEAREST — чёткие пиксели; цвет вершин
- * работает как tint-множитель поверх текстуры.
+ * Один unlit-материал на все мешы чанков: нейтральная бесшовная
+ * текстура-деталь идёт в emissive (света в сцене нет), сэмплинг NEAREST —
+ * чёткие пиксели, world-repeat (WRAP) — без швов на границах чанков/тайлов;
+ * цвет вершин работает как tint-множитель поверх текстуры.
  * `withTexture = false` — для тестов и бенчмарка, где текстура не нужна.
  */
 export function createChunkMaterial(scene: Scene, withTexture = true): StandardMaterial {
@@ -59,19 +49,25 @@ export function createChunkMaterial(scene: Scene, withTexture = true): StandardM
   material.specularColor = Color3.Black();
   material.emissiveColor = Color3.Black();
   if (withTexture) {
-    const texture = new Texture(TILESET_URL, scene, {
+    const texture = new Texture(GROUND_DETAIL_URL, scene, {
       noMipmap: true,
       samplingMode: Texture.NEAREST_SAMPLINGMODE,
     });
+    texture.wrapU = Texture.WRAP_ADDRESSMODE;
+    texture.wrapV = Texture.WRAP_ADDRESSMODE;
     material.emissiveTexture = texture;
   }
   return material;
 }
 
 /**
- * Собирает меш чанка: на каждый тайл — 4 вершины и 2 треугольника,
- * цвет вершин из палитры. Чанк 100×100 = 40 000 вершин / 60 000 индексов —
- * один draw call на чанк.
+ * Собирает меш чанка: на каждый тайл — 4 вершины и 2 треугольника.
+ * Цвета вершин берутся из гладкого мирового поля (groundColorAt) в углах
+ * сетки чанка: общие углы соседних тайлов совпадают по цвету, поэтому
+ * градиенты тянутся через границы тайлов без видимой сетки.
+ * UV — мировые координаты / GROUND_DETAIL_SPAN: одна бесшовная текстура
+ * повторяется сквозь границы тайлов и чанков (без сетки и швов).
+ * Чанк 100×100 = 40 000 вершин / 60 000 индексов — один draw call на чанк.
  *
  * Порядок обхода вершин воспроизводит CreateGroundVertexData,
  * поэтому лица видны при взгляде сверху.
@@ -96,6 +92,23 @@ export function buildChunkMesh(
   const originX = col * CHUNK_SIZE;
   const originZ = row * CHUNK_SIZE;
 
+  // Цвета в узлах сетки чанка (width+1 × height+1) — гладкое поле.
+  const gridW = width + 1;
+  const gridColors = new Float32Array(gridW * (height + 1) * 3);
+  for (let gz = 0; gz <= height; gz++) {
+    for (let gx = 0; gx <= width; gx++) {
+      const c = groundColorAt(
+        MAP_SEED,
+        originX + gx * TILE_SIZE,
+        originZ + gz * TILE_SIZE,
+      );
+      const gi = (gz * gridW + gx) * 3;
+      gridColors[gi] = c[0];
+      gridColors[gi + 1] = c[1];
+      gridColors[gi + 2] = c[2];
+    }
+  }
+
   let p = 0; // курсор positions (float-смещения)
   let vi = 0; // курсор индекса вершины
   let c = 0; // курсор colors (float-смещения)
@@ -104,9 +117,6 @@ export function buildChunkMesh(
 
   for (let tileRow = 0; tileRow < height; tileRow++) {
     for (let tileCol = 0; tileCol < width; tileCol++) {
-      const typeId = chunk.tiles[tileRow * width + tileCol];
-      const tint = tileTint(tileRow, tileCol);
-      const rect = tilesetCellRect(tilesetCell(typeId));
       const x0 = originX + tileCol * TILE_SIZE;
       const x1 = x0 + TILE_SIZE;
       const z0 = originZ + tileRow * TILE_SIZE;
@@ -129,23 +139,34 @@ export function buildChunkMesh(
       positions[pb + 11] = z1;
       p += 12;
 
+      // углы тайла в сетке цветов: v0=gx,gz; v1=gx+1,gz; v2=gx+1,gz+1; v3=gx,gz+1
+      const g00 = (tileRow * gridW + tileCol) * 3;
+      const g10 = (tileRow * gridW + tileCol + 1) * 3;
+      const g11 = ((tileRow + 1) * gridW + tileCol + 1) * 3;
+      const g01 = ((tileRow + 1) * gridW + tileCol) * 3;
+      const cornerOffsets = [g00, g10, g11, g01];
       for (let k = 0; k < 4; k++) {
+        const gi = cornerOffsets[k];
         normals[(vi + k) * 3 + 1] = 1;
-        colors[c] = tint.r;
-        colors[c + 1] = tint.g;
-        colors[c + 2] = tint.b;
+        colors[c] = gridColors[gi];
+        colors[c + 1] = gridColors[gi + 1];
+        colors[c + 2] = gridColors[gi + 2];
         colors[c + 3] = 1;
         c += 4;
       }
-      // v0(u0,v0) v1(u1,v0) v2(u1,v1) v3(u0,v1)
-      uvs[uv] = rect.u0;
-      uvs[uv + 1] = rect.v0;
-      uvs[uv + 2] = rect.u1;
-      uvs[uv + 3] = rect.v0;
-      uvs[uv + 4] = rect.u1;
-      uvs[uv + 5] = rect.v1;
-      uvs[uv + 6] = rect.u0;
-      uvs[uv + 7] = rect.v1;
+      // v0(u0,v0) v1(u1,v0) v2(u1,v1) v3(u0,v1) — UV в мировых тайлах
+      const u0 = x0 / GROUND_DETAIL_SPAN;
+      const u1 = x1 / GROUND_DETAIL_SPAN;
+      const v0 = z0 / GROUND_DETAIL_SPAN;
+      const v1 = z1 / GROUND_DETAIL_SPAN;
+      uvs[uv] = u0;
+      uvs[uv + 1] = v0;
+      uvs[uv + 2] = u1;
+      uvs[uv + 3] = v0;
+      uvs[uv + 4] = u1;
+      uvs[uv + 5] = v1;
+      uvs[uv + 6] = u0;
+      uvs[uv + 7] = v1;
       uv += 8;
       vi += 4;
 

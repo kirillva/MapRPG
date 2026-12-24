@@ -1,78 +1,28 @@
 /**
  * Генератор SVG-тайлов поверхности земли (правило проекта: графика через SVG).
  *
- * Тайл = viewBox 32×32: плоский цвет-основа + спокойные детерминированные
- * крапинки в тоне основы (mulberry32 по сиду варианта); у части вариантов
- * травы — редкие цветочки-акценты; у тропы — вытоптанные светлые штрихи.
- * Кустики на поверхности НЕ рисуются: трава-оверхлей — отдельный слой (TODO L1).
+ * Вариант A: тайлы — НЕЙТРАЛЬНАЯ бесшовная текстура-деталь (серый тон,
+ * лёгкие штрихи-травинки). Реальный цвет (луг/земля/тропа) даёт гладкое
+ * поле в chunkMesh через цвета вершин, поэтому здесь нет ни цвета, ни
+ * квадратных «семей»: текстура лишь умножается на цвет.
  *
- * Варианты: трава 0..11 (4 семьи × 3 текстуры), земля 12..14, тропа 15.
+ * Тайл = viewBox 32×32, все штрихи переносятся через край (wrap), чтобы
+ * соседние тайлы стыковались без шва. Ячейки 0..15 получают разные seed'ы
+ * (на будущее — разные детали), сейчас рендер использует ячейку 0.
  *
  * Запуск: npx tsx scripts/make-svg-tiles.ts
  * Исходники: assets/tiles/ (SVG — единственный формат).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  DIRT_SHADES,
-  DIRT_TILE_IDS,
-  GRASS_FAMILIES,
-  GRASS_VARIANTS_PER_FAMILY,
-  PATH_SHADE,
-  PATH_TILE_ID,
-  type GroundShade,
-} from "../src/tiles/palette";
 
 const OUT_SRC = resolve(process.cwd(), "assets", "tiles");
 /** Размер отрисовки SVG в браузере (viewBox 32×32). */
 const DISPLAY_SIZE = 128;
 const TILE = 32;
-
-interface TileVariant {
-  name: string;
-  shade: GroundShade;
-  seed: number;
-  /** количество спокойных крапинок */
-  speckles: number;
-  /** цветочки-акценты (редкие точки); 0 — без цветов */
-  flowers: number;
-  /** вытоптанные штрихи (тропа) */
-  worn: number;
-}
-
-/** ID → (оттенок, сид, параметры): трава 0..11, земля 12..14, тропа 15. */
-const VARIANTS: TileVariant[] = [
-  ...GRASS_FAMILIES.flatMap((shade, family) =>
-    Array.from({ length: GRASS_VARIANTS_PER_FAMILY }, (_, variant) => {
-      const id = family * GRASS_VARIANTS_PER_FAMILY + variant;
-      return {
-        name: `ground-${id}`,
-        shade,
-        seed: 11 + id * 7,
-        speckles: 7 + variant * 2,
-        // цветы на 2 из 3 текстурных вариантов семьи
-        flowers: shade.flower && variant > 0 ? 3 : 0,
-        worn: 0,
-      };
-    }),
-  ),
-  ...DIRT_SHADES.map((shade, index) => ({
-    name: `ground-${DIRT_TILE_IDS[index]}`,
-    shade,
-    seed: 200 + index * 13,
-    speckles: 10,
-    flowers: 0,
-    worn: 0,
-  })),
-  {
-    name: `ground-${PATH_TILE_ID}`,
-    shade: PATH_SHADE,
-    seed: 260,
-    speckles: 8,
-    flowers: 0,
-    worn: 5,
-  },
-];
+const CELLS = 16;
+/** Логический размер мировой текстуры-детали (512×512). */
+const DETAIL_SIZE = 512;
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -84,28 +34,35 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function buildTileSvg(variant: TileVariant): string {
-  const rnd = mulberry32(variant.seed);
-  const { base, dark, light } = variant.shade;
-  const parts: string[] = [`<rect width="${TILE}" height="${TILE}" fill="${base}"/>`];
+function buildDetailSvg(seed: number): string {
+  const rnd = mulberry32(seed);
+  const parts: string[] = [`<rect width="${TILE}" height="${TILE}" fill="#f0f0f0"/>`];
 
-  for (let i = 0; i < variant.speckles; i++) {
-    const x = Math.floor(rnd() * (TILE - 2));
-    const y = Math.floor(rnd() * (TILE - 2));
-    const color = rnd() < 0.5 ? dark : light;
-    parts.push(`<rect x="${x}" y="${y}" width="2" height="2" fill="${color}"/>`);
+  // штрих с переносом через край тайла (бесшовность при повторе)
+  const rect = (x: number, y: number, w: number, h: number, fill: string): void => {
+    for (const ox of [-TILE, 0, TILE]) {
+      for (const oy of [-TILE, 0, TILE]) {
+        const nx = x + ox;
+        const ny = y + oy;
+        if (nx + w <= 0 || nx >= TILE || ny + h <= 0 || ny >= TILE) continue;
+        parts.push(`<rect x="${nx}" y="${ny}" width="${w}" height="${h}" fill="${fill}"/>`);
+      }
+    }
+  };
+
+  // спокойные вертикальные травинки/блики в нейтральном тоне
+  for (let i = 0; i < 16; i++) {
+    const x = Math.floor(rnd() * TILE);
+    const y = Math.floor(rnd() * TILE);
+    const h = 2 + Math.floor(rnd() * 2);
+    const light = rnd() < 0.55;
+    rect(x, y, 1, h, light ? "#ffffff" : "#d8d8d8");
   }
-  // цветочки: редкие точки акцентного цвета
-  for (let i = 0; i < variant.flowers; i++) {
-    const x = 2 + Math.floor(rnd() * (TILE - 4));
-    const y = 2 + Math.floor(rnd() * (TILE - 4));
-    parts.push(`<rect x="${x}" y="${y}" width="2" height="2" fill="${variant.shade.flower}"/>`);
-  }
-  // тропа: вытоптанные светлые штрихи
-  for (let i = 0; i < variant.worn; i++) {
-    const x = 1 + Math.floor(rnd() * (TILE - 6));
-    const y = 2 + Math.floor(rnd() * (TILE - 4));
-    parts.push(`<rect x="${x}" y="${y}" width="5" height="1" fill="${light}"/>`);
+  // редкие горизонтальные крапинки
+  for (let i = 0; i < 5; i++) {
+    const x = Math.floor(rnd() * TILE);
+    const y = Math.floor(rnd() * TILE);
+    rect(x, y, 2, 1, rnd() < 0.5 ? "#ffffff" : "#d8d8d8");
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TILE} ${TILE}" width="${DISPLAY_SIZE}" height="${DISPLAY_SIZE}">
@@ -114,10 +71,110 @@ function buildTileSvg(variant: TileVariant): string {
 `;
 }
 
+/**
+ * Бесшовная нейтральная текстура-деталь 512×512 (пиксель-арт, мировой повтор
+ * каждые 32 тайла): неоднородные кластеры травы, редкие камешки, светлые
+ * «цветки»-пиксели и спокойные проплешины — рисунок не выглядит одинаковым.
+ * Умножается на цвет поля вершин.
+ */
+function buildDetailTextureSvg(seed: number): string {
+  const rnd = mulberry32(seed);
+  // Пиксели копим путями по цветам — SVG компактный даже на 512×512.
+  const paths = new Map<string, string[]>();
+  const px = (x: number, y: number, w: number, h: number, fill: string): void => {
+    let list = paths.get(fill);
+    if (!list) {
+      list = [];
+      paths.set(fill, list);
+    }
+    for (const ox of [-DETAIL_SIZE, 0, DETAIL_SIZE]) {
+      for (const oy of [-DETAIL_SIZE, 0, DETAIL_SIZE]) {
+        const nx = x + ox;
+        const ny = y + oy;
+        if (nx + w <= 0 || nx >= DETAIL_SIZE || ny + h <= 0 || ny >= DETAIL_SIZE) continue;
+        list.push(`M${nx} ${ny}h${w}v${h}h${-w}z`);
+      }
+    }
+  };
+
+  // Плотность кластеров по крупной сетке: где-то травы гуще, где-то пусто.
+  const CELL = 16;
+  const CELLS = DETAIL_SIZE / CELL;
+  const density: number[] = Array.from({ length: CELLS * CELLS }, () => rnd());
+  const densityAt = (x: number, y: number): number =>
+    density[Math.floor(y / CELL) * CELLS + Math.floor(x / CELL)];
+
+  const dark = "#c4c4c4";
+  const darker = "#aeaeae";
+  const mid = "#d4d4d4";
+  const light = "#ffffff";
+  const pickDark = (): string => (rnd() < 0.25 ? darker : rnd() < 0.65 ? dark : mid);
+
+  // Нейтральная «зернистость» земли без вертикальных травинок: пятнышки,
+  // крапинки, камешки. На траве читается как мох/кластеры, на дороге —
+  // как земля/гравий, поэтому трава на коричневой дороге не «растёт».
+  const mottledPatch = (x: number, y: number): void => {
+    // неровное пятнышко 2–3×2 пикселя в 2–3 тона
+    const w = 2 + Math.floor(rnd() * 2);
+    const h = 1 + Math.floor(rnd() * 2);
+    px(x, y + 1, w, h, pickDark());
+    if (rnd() < 0.7) px(x + Math.floor(rnd() * w), y, 1, 1, rnd() < 0.35 ? light : mid);
+    if (rnd() < 0.45) px(x + 1, y + h, 1, 1, "#dcdcdc");
+  };
+
+  // камешек: тёмное тело + светлый блик
+  const pebble = (x: number, y: number): void => {
+    const w = rnd() < 0.4 ? 3 : 2;
+    px(x, y + 1, w, 2, "#9f9f9f");
+    px(x + 1, y, w - 1, 1, "#bdbdbd");
+    px(x, y + 1, 1, 1, "#d6d6d6");
+  };
+
+  // короткая горизонтальная/диагональная крупинка (не травинка вверх)
+  const grain = (x: number, y: number): void => {
+    px(x, y, 2, 1, pickDark());
+    if (rnd() < 0.4) px(x + 1, y + 1, 1, 1, rnd() < 0.5 ? darker : light);
+  };
+
+  // приёмка по плотности: в «пустых» зонах детали почти не появляются
+  const scatter = (count: number, place: (x: number, y: number) => void): void => {
+    let placed = 0;
+    let guard = 0;
+    while (placed < count && guard < count * 20) {
+      guard++;
+      const x = Math.floor(rnd() * DETAIL_SIZE);
+      const y = Math.floor(rnd() * DETAIL_SIZE);
+      if (rnd() > 0.12 + densityAt(x, y) * 0.88) continue;
+      place(x, y);
+      placed++;
+    }
+  };
+
+  scatter(2300, mottledPatch);
+  scatter(2400, grain);
+  // крапинки/точки: светлые и тёмные
+  scatter(2100, (x, y) => {
+    px(x, y, rnd() < 0.2 ? 2 : 1, 1, rnd() < 0.45 ? light : rnd() < 0.6 ? darker : mid);
+    if (rnd() < 0.18) px(x, y + 1, 1, 1, rnd() < 0.5 ? light : dark);
+  });
+  scatter(180, pebble);
+
+  const pathElements = [...paths.entries()].map(
+    ([fill, segments]) => `<path fill="${fill}" d="${segments.join("")}"/>`,
+  );
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${DETAIL_SIZE} ${DETAIL_SIZE}" width="${DETAIL_SIZE}" height="${DETAIL_SIZE}" shape-rendering="crispEdges">
+  <rect width="${DETAIL_SIZE}" height="${DETAIL_SIZE}" fill="#e6e6e6"/>
+  ${pathElements.join("\n  ")}
+</svg>
+`;
+}
+
 mkdirSync(OUT_SRC, { recursive: true });
 
-for (const variant of VARIANTS) {
-  const svg = buildTileSvg(variant);
-  writeFileSync(resolve(OUT_SRC, `${variant.name}.svg`), svg);
-  console.log(`${variant.name}.svg (игровой тайл 32px собирает build-tileset.ts)`);
+for (let cell = 0; cell < CELLS; cell++) {
+  const svg = buildDetailSvg(400 + cell * 17);
+  writeFileSync(resolve(OUT_SRC, `ground-${cell}.svg`), svg);
+  console.log(`ground-${cell}.svg (нейтральная текстура-деталь 32px)`);
 }
+writeFileSync(resolve(OUT_SRC, "ground-detail.svg"), buildDetailTextureSvg(777));
+console.log("ground-detail.svg (бесшовная мировая текстура-деталь 512px)");

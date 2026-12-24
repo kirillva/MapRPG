@@ -24,8 +24,15 @@ export class Spear extends ItemBase {
     };
   }
 
+  /** Точка на оси копья на заданной высоте. */
+  private pointOnShaft(s: { x1: number; y1: number; x2: number; y2: number }, y: number): { x: number; y: number } {
+    const t = (y - s.y1) / (s.y2 - s.y1);
+    return { x: s.x1 + (s.x2 - s.x1) * t, y };
+  }
+
   private spear(m: BodyMetrics, c: ItemPalette): ItemLayer[] {
     const s = this.shaft(m);
+    const hand = m.view === "side" ? m.torso.nearHand : m.torso.handRight;
     const w = 2;
     return [
       ...this.layer(
@@ -37,6 +44,11 @@ export class Spear extends ItemBase {
 </g>`,
           `<circle cx="${s.x1}" cy="${s.y1}" r="1.2" fill="${c.accent}"/>`,
         ].join("\n  "),
+        {
+          // копьё двуручное: обе кисти на древке
+          handRight: this.pointOnShaft(s, hand.y),
+          handLeft: this.pointOnShaft(s, hand.y - 8),
+        },
       ),
     ];
   }

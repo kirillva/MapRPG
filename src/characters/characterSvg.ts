@@ -7,16 +7,27 @@
  * Модуль чистый (без Babylon/Node).
  */
 import type { CharacterParams, View } from "./params";
-import { bodyMetrics } from "./metrics";
+import { bodyMetrics, type BodyMetrics, type Point } from "./metrics";
 import { handCircle, torsoLayer, headLayer } from "./body";
 import { VISUALS, buildCatalog, type CatalogEntry } from "./items";
-import type { ItemPart } from "./items/types";
+import type { HandSlot, ItemLayer, ItemPart } from "./items/types";
 import { viewOverrides, type ViewOverrides } from "./overrides";
 
 /** Каталог без CSV: дефолтные палитры элементов. */
 const DEFAULT_CATALOG = buildCatalog("");
 
 type PartName = ItemPart | "torso" | "head";
+
+/** Точка хвата + слот оружия, чей офсет двигает её вместе с предметом. */
+interface GripSource {
+  x: number;
+  y: number;
+  weapon: "weaponLeft" | "weaponRight";
+}
+
+type GripSources = Partial<Record<HandSlot, GripSource>>;
+
+const HAND_SLOTS: readonly HandSlot[] = ["handLeft", "handRight"];
 
 /**
  * Порядок сборки от ПЕРЕДНЕГО плана к заднему, по виду.
@@ -48,6 +59,116 @@ export interface CharacterLayer {
   svg: string;
 }
 
+/** Собирает слои предметов/тела по частям и попутно копит точки хвата. */
+function buildCharacterParts(
+  p: CharacterParams,
+  view: View,
+  uid: string,
+  catalog: Map<string, CatalogEntry> = DEFAULT_CATALOG,
+): { parts: Map<PartName, string[]>; grips: GripSources } {
+  const m = bodyMetrics(p, view);
+  const bodyMethod = BODY_METHOD[view];
+  const weaponMethod = WEAPON_METHOD[view];
+
+  const outfit = VISUALS.outfit[p.outfit];
+  const headwear = VISUALS.headwear[p.headwear];
+  const weapon = VISUALS.weapon[p.weapon];
+  const shield = VISUALS.shield[p.shield];
+  const outfitColors = catalog.get(p.outfit)!.colors;
+  const headwearColors = catalog.get(p.headwear)!.colors;
+  const weaponColors = catalog.get(p.weapon)!.colors;
+  const shieldColors = catalog.get(p.shield)!.colors;
+
+  const parts = new Map<PartName, string[]>();
+  const grips: GripSources = {};
+  const add = (name: PartName, svg: string): void => {
+    if (svg.trim() === "") return;
+    const list = parts.get(name);
+    if (list) list.push(svg);
+    else parts.set(name, [svg]);
+  };
+  const collect = (layers: ItemLayer[]): void => {
+    for (const layer of layers) {
+      add(layer.part, layer.svg);
+      if (!layer.grips) continue;
+      const weaponSlot =
+        layer.part === "weaponLeft" || layer.part === "weaponRight" ? layer.part : undefined;
+      for (const slot of HAND_SLOTS) {
+        const g = layer.grips[slot];
+        if (!g) continue;
+        // Позже собранный предмет (щит после оружия) перекрывает чужой хват:
+        // левую руку со щитом не занимает двуручный посох.
+        grips[slot] = {
+          x: g.x,
+          y: g.y,
+          weapon: weaponSlot ?? (slot === "handLeft" ? "weaponLeft" : "weaponRight"),
+        };
+      }
+    }
+  };
+
+  collect(outfit[bodyMethod](p, m, uid, outfitColors));
+  collect(headwear[bodyMethod](p, m, uid, headwearColors));
+  collect(weapon[weaponMethod](p, m, uid, weaponColors));
+  collect(shield[weaponMethod](p, m, uid, shieldColors));
+  add("torso", torsoLayer(outfit.torsoFill(p, outfitColors), m, uid));
+  add("head", headLayer(p, m, uid));
+  return { parts, grips };
+}
+
+/** Фиксированный якорь кисти из метрик тела (если предмет не задал хват). */
+function defaultHandPoint(m: BodyMetrics, view: View, slot: HandSlot): Point {
+  const base = slot === "handLeft" ? m.torso.handLeft : m.torso.handRight;
+  // right — зеркало side: якорь отражается вокруг середины viewBox
+  return view === "right" ? { x: 64 - base.x, y: base.y } : base;
+}
+
+/**
+ * Итоговые позиции кистей: хват из предмета (или дефолтный якорь) +
+ * офсет оружия-источника + офсет кисти относительно оружия (редактор).
+ */
+function resolveHandPositions(
+  view: View,
+  m: BodyMetrics,
+  grips: GripSources,
+  ov: ViewOverrides,
+): Record<HandSlot, Point> {
+  const out = {} as Record<HandSlot, Point>;
+  for (const slot of HAND_SLOTS) {
+    const g = grips[slot];
+    if (g) {
+      out[slot] = {
+        x: g.x + ov[g.weapon].dx + ov[slot].dx,
+        y: g.y + ov[g.weapon].dy + ov[slot].dy,
+      };
+    } else {
+      const base = defaultHandPoint(m, view, slot);
+      const weaponSlot = slot === "handLeft" ? "weaponLeft" : "weaponRight";
+      out[slot] = {
+        x: base.x + ov[weaponSlot].dx + ov[slot].dx,
+        y: base.y + ov[weaponSlot].dy + ov[slot].dy,
+      };
+    }
+  }
+  return out;
+}
+
+/**
+ * Позиции кистей для вида (с учётом предметов и офсетов) — для редактора
+ * (выбор/перетаскивание кисти) и отладки.
+ */
+export function characterHandPositions(
+  p: CharacterParams,
+  view: View,
+  catalog: Map<string, CatalogEntry> = DEFAULT_CATALOG,
+  overrides?: ViewOverrides,
+): Record<HandSlot, Point> {
+  const m = bodyMetrics(p, view);
+  const { grips } = buildCharacterParts(p, view, "hands", catalog);
+  const ov = overrides ?? viewOverrides(view);
+  return resolveHandPositions(view, m, grips, ov);
+}
+
 /** Слои персонажа для формы и вида. */
 export function characterLayers(
   p: CharacterParams,
@@ -57,61 +178,29 @@ export function characterLayers(
   overrides?: ViewOverrides,
 ): CharacterLayer[] {
   const m = bodyMetrics(p, view);
-  const bodyMethod = BODY_METHOD[view];
-  const weaponMethod = WEAPON_METHOD[view];
-
-  const outfit = VISUALS.outfit[p.outfit];
-  const headwear = VISUALS.headwear[p.headwear];
-  const weapon = VISUALS.weapon[p.weapon];
-  const outfitColors = catalog.get(p.outfit)!.colors;
-  const headwearColors = catalog.get(p.headwear)!.colors;
-  const weaponColors = catalog.get(p.weapon)!.colors;
-
-  const parts = new Map<PartName, string[]>();
-  const add = (name: PartName, svg: string): void => {
-    if (svg.trim() === "") return;
-    const list = parts.get(name);
-    if (list) list.push(svg);
-    else parts.set(name, [svg]);
-  };
-
-  const shield = VISUALS.shield[p.shield];
-  const shieldColors = catalog.get(p.shield)!.colors;
-
-  for (const layer of outfit[bodyMethod](p, m, uid, outfitColors)) add(layer.part, layer.svg);
-  for (const layer of headwear[bodyMethod](p, m, uid, headwearColors)) add(layer.part, layer.svg);
-  for (const layer of weapon[weaponMethod](p, m, uid, weaponColors)) add(layer.part, layer.svg);
-  for (const layer of shield[weaponMethod](p, m, uid, shieldColors)) add(layer.part, layer.svg);
-  add("torso", torsoLayer(outfit.torsoFill(p, outfitColors), m, uid));
-  add("head", headLayer(p, m, uid));
+  const { parts, grips } = buildCharacterParts(p, view, uid, catalog);
+  // редактор передаёт несохранённый draft; игра/скрипты — сохранённые офсеты
+  const ov = overrides ?? viewOverrides(view);
+  const hands = resolveHandPositions(view, m, grips, ov);
 
   // правый вид: тело/одежда/убор/кисти рисуются влево и зеркалятся;
   // части оружия уже самозеркалены внутри renderRight
   const flipped = view === "right";
   const mirror = (svg: string): string => `<g transform="translate(64 0) scale(-1 1)">${svg}</g>`;
-  // редактор передаёт несохранённый draft; игра/скрипты — сохранённые офсеты
-  const ov = overrides ?? viewOverrides(view);
 
   const layers: CharacterLayer[] = [];
   // в SVG более позднее нарисованное лежит СВЕРХУ, поэтому таблица
   // «передний план → задний» обходится с хвоста (рисуем от дальнего к ближнему)
   for (const part of [...VIEW_ORDER[view]].reverse()) {
-    // кисти — фиксированные якоря метрик на каждый вид (схема «оружие
-    // рисует руки» отложена, см. TODO); z-место задаёт таблица
+    // кисти ставятся в точки хвата предметов (или дефолтные якоря метрик);
+    // z-место руки задаёт таблица VIEW_ORDER — окклюзия не ломается
+    if (part === "handLeft" || part === "handRight") {
+      layers.push({ name: part, svg: handCircle(hands[part], p) });
+      continue;
+    }
     // ручные офсеты (редактор): оружие и кисти сдвигаются на (dx, dy)
     const offset = (svg: string, dx: number, dy: number): string =>
       dx === 0 && dy === 0 ? svg : `<g transform="translate(${dx} ${dy})">${svg}</g>`;
-
-    if (part === "handLeft" || part === "handRight") {
-      const pt = part === "handRight" ? m.torso.handRight : m.torso.handLeft;
-      // кисть идёт ВМЕСТЕ со своим слотом оружия; её офсет — относительно оружия
-      const w = part === "handRight" ? ov.weaponRight : ov.weaponLeft;
-      const h = part === "handRight" ? ov.handRight : ov.handLeft;
-      let circle = offset(handCircle(pt, p), w.dx + h.dx, w.dy + h.dy);
-      circle = flipped ? mirror(circle) : circle;
-      layers.push({ name: part, svg: circle });
-      continue;
-    }
     // части оружия в right-виде уже самозеркалены внутри renderRight
     for (const raw of parts.get(part) ?? []) {
       let svg = raw;

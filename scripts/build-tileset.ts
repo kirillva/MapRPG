@@ -67,3 +67,15 @@ for (let cell = 0; cell < GROUND_CELLS; cell++) {
 mkdirSync(dirname(OUT_PATH), { recursive: true });
 writeFileSync(OUT_PATH, PNG.sync.write(atlas));
 console.log(`атлас: ${atlas.width}×${atlas.height} → ${OUT_PATH}`);
+
+// Мировая бесшовная текстура-деталь земли (64×64, NEAREST, repeat).
+const DETAIL_SVG = join(SVG_DIR, "ground-detail.svg");
+const DETAIL_OUT = resolve(process.cwd(), "public", "ground-detail.png");
+if (!existsSync(DETAIL_SVG)) {
+  throw new Error(`Нет SVG-текстуры детали: ${DETAIL_SVG} (npx tsx scripts/make-svg-tiles.ts)`);
+}
+const detailPng = PNG.sync.read(
+  new Resvg(readFileSync(DETAIL_SVG, "utf8"), { fitTo: { mode: "width", value: 512 } }).render().asPng(),
+);
+writeFileSync(DETAIL_OUT, PNG.sync.write(detailPng));
+console.log(`деталь земли: ground-detail.svg → ${detailPng.width}×${detailPng.height} → ${DETAIL_OUT}`);

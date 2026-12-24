@@ -30,7 +30,9 @@ export class Sword extends ItemBase {
   }
 
   private single(hand: { x: number; y: number }, c: ItemPalette): ItemLayer[] {
-    return this.layer("weaponRight", this.sword(hand, c));
+    // кисть садится на рукоять: её центр между гардой и навершием
+    const grip = { x: hand.x, y: hand.y - 1 };
+    return this.layer("weaponRight", this.sword(hand, c), { handRight: grip });
   }
 
   renderFront(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {

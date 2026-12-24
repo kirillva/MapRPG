@@ -8,7 +8,7 @@
  */
 import { LINE, OUTLINE, type CharacterParams } from "../params";
 import { CX, type BodyMetrics } from "../metrics";
-import type { ItemKind, ItemLayer, ItemPalette, ItemPart } from "./types";
+import type { ItemGrips, ItemKind, ItemLayer, ItemPalette, ItemPart } from "./types";
 
 export abstract class ItemBase {
   abstract readonly kind: ItemKind;
@@ -36,8 +36,8 @@ export abstract class ItemBase {
 
   // ---- общие принципы привязки к телу ----
 
-  protected layer(part: ItemPart, svg: string): ItemLayer[] {
-    return svg.trim() === "" ? [] : [{ part, svg }];
+  protected layer(part: ItemPart, svg: string, grips?: ItemGrips): ItemLayer[] {
+    return svg.trim() === "" ? [] : [{ part, svg, grips }];
   }
 
   protected belt(c: ItemPalette, m: BodyMetrics): string {
@@ -57,8 +57,19 @@ export abstract class ItemBase {
     return `<clipPath id="${uid}-hw">${m.head.contour("#000000")}</clipPath><g clip-path="url(#${uid}-hw)">${rect}</g>`;
   }
 
-  /** Правый вид — зеркало левого (part-ы сохраняются, порядок задаёт VIEW_ORDER). */
+  /**
+   * Правый вид — зеркало левого: и SVG, и точки хвата отражаются вокруг
+   * середины viewBox (x' = 64 − x), part-ы сохраняются, порядок задаёт VIEW_ORDER.
+   */
   protected mirror(layers: ItemLayer[]): ItemLayer[] {
-    return layers.map((l) => ({ part: l.part, svg: `<g transform="translate(64 0) scale(-1 1)">${l.svg}</g>` }));
+    return layers.map((l) => ({
+      part: l.part,
+      svg: `<g transform="translate(64 0) scale(-1 1)">${l.svg}</g>`,
+      grips: l.grips
+        ? (Object.fromEntries(
+            Object.entries(l.grips).map(([slot, g]) => [slot, { x: 64 - g!.x, y: g!.y }]),
+          ) as ItemGrips)
+        : undefined,
+    }));
   }
 }

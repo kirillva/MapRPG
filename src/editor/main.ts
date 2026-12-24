@@ -3,7 +3,7 @@
  * и вида; режимы редактирования — перетаскивание оружия и кистей, кнопка
  * «отразить», сохранение офсетов в localStorage (композиция их применяет).
  */
-import { characterSvg, DRAG_BOUNDS } from "../characters/characterSvg";
+import { characterHandPositions, characterSvg, DRAG_BOUNDS } from "../characters/characterSvg";
 import { saveParams } from "../characters/runtime";
 import { buildCatalog, VISUALS, type CatalogEntry } from "../characters/items";
 import { bodyMetrics } from "../characters/metrics";
@@ -267,19 +267,18 @@ stage.addEventListener("pointerdown", (ev) => {
     target = state.draft.weaponRight;
     anchor = sideAnchor ?? m.torso.handRight;
   } else {
-    const m = bodyMetrics(state.params, state.view);
-    const l = m.torso.handLeft;
-    const r = m.torso.handRight;
-    // выбранная кисть — та, что ближе к курсору в текущей (со смещениями) позиции
-    const wl = state.draft.weaponLeft;
-    const wr = state.draft.weaponRight;
-    const hl = state.draft.handLeft;
-    const hr = state.draft.handRight;
-    const dl = Math.hypot(at.x - (l.x + wl.dx + hl.dx), at.y - (l.y + wl.dy + hl.dy));
-    const dr = Math.hypot(at.x - (r.x + wr.dx + hr.dx), at.y - (r.y + wr.dy + hr.dy));
+    // выбранная кисть — та, что ближе к курсору в текущей (со смещениями)
+    // позиции, с учётом хватов предметов (щит/оружие/посох)
+    const hands = characterHandPositions(state.params, state.view, catalog, state.draft);
+    const l = hands.handLeft;
+    const r = hands.handRight;
+    const dl = Math.hypot(at.x - l.x, at.y - l.y);
+    const dr = Math.hypot(at.x - r.x, at.y - r.y);
     state.pickedHand = dl <= dr ? "handLeft" : "handRight";
     target = state.draft[state.pickedHand];
-    anchor = state.pickedHand === "handLeft" ? (sideAnchor ?? m.torso.handLeft) : (sideAnchor ?? m.torso.handRight);
+    // якорь без офсета кисти: хват предмета + офсет оружия
+    const pos = hands[state.pickedHand];
+    anchor = { x: pos.x - target.dx, y: pos.y - target.dy };
   }
   drag = { startX: ev.clientX, startY: ev.clientY, base: { ...target! }, target, anchor };
   try {

@@ -18,7 +18,10 @@ export class Bow extends ItemBase {
   }
 
   private single(hand: { x: number; y: number }, c: ItemPalette): ItemLayer[] {
-    return this.layer("weaponRight", this.bow(hand, c));
+    // кисть на обмотке рукояти лука (центр рукояти)
+    return this.layer("weaponRight", this.bow(hand, c), {
+      handRight: { x: hand.x, y: hand.y },
+    });
   }
 
   renderFront(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {
