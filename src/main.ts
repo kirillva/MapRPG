@@ -28,7 +28,6 @@ import { CharacterView } from "./game/character/characterView";
 import { CharacterWorld } from "./game/character/characterWorld";
 import { BlockedCellsDebug } from "./game/character/blockedCellsDebug";
 import { HealthBarDebug } from "./game/character/healthBarDebug";
-import { FactionRings } from "./game/character/factionRings";
 import { FACING_BY_POSE, SWORD_PATTERN, type AttackPattern } from "./game/combat/attackPattern";
 import { WorldState } from "./game/state";
 import { DEFAULT_RULES } from "./game/rules";
@@ -91,8 +90,7 @@ const attackDebug = new AttackDebugView(scene);
 const facingDebug = new AttackDebugView(scene, "#ffcc00", "facingDebug");
 // шкалы здоровья над головой (отладка)
 const healthBars = new HealthBarDebug(scene);
-// кольца сторон под персонажами (отладка, общий флаг O)
-const factionRings = new FactionRings(scene);
+// кольца сторон под персонажами скрыты (не подключаем к рендеру)
 // оверлеи перерисываются только при изменении version состояния, не каждый кадр
 let lastOverlayVersion = -1;
 const gridMesh = scene.getMeshByName(GRID_NAME);
@@ -109,8 +107,7 @@ function applyDebugFlags(): void {
   attackDebug.setEnabled(debugFlags.enabled);
   facingDebug.setEnabled(debugFlags.enabled);
   healthBars.setEnabled(debugFlags.enabled);
-  factionRings.setEnabled(debugFlags.enabled);
-  if (debugFlags.enabled) blockedDebug.update(world, hero.col, hero.row, 18);
+  if (debugFlags.enabled) blockedDebug.update(roster, heroView.mesh.position.x, heroView.mesh.position.z, 18);
 }
 
 /** Удар текущим оружием: действие через TurnSystem; подсветка — из state. */
@@ -148,8 +145,13 @@ for (const [i, spawned] of placer.place().entries()) {
   });
   world.add(spawned.character);
 }
-// ростер сцены для покадровых оверлеев (кольца сторон)
-const roster: Character[] = [hero, ...agents.map((a) => a.character)];
+const roster: { character: Character; view: CharacterView }[] = [
+  { character: hero, view: heroView },
+  ...agents.map((a) => ({ character: a.character, view: a.view })),
+];
+const rosterCharacters = roster.map((r) => r.character);
+const views = new Map<Character, CharacterView>(roster.map((r) => [r.character, r.view]));
+const visualPosition = (c: Character) => views.get(c)!.mesh.position;
 applyDebugFlags();
 
 // TurnSystem: действие ГГ → ответы ИИ; смерть снимает с мира и прячет меш
@@ -290,28 +292,34 @@ engine.runRenderLoop(() => {
   for (const agent of agents) {
     agent.view.sync(agent.character, dt);
   }
-  // кольца сторон двигаются твином вместе со спрайтами — каждый кадр
-  factionRings.sync(roster, dt);
-  // отладочные оверлеи: перерисовка только при изменении состояния (version),
-  // а не каждый кадр — иначе лишняя геометрия-аллокация в рендер-цикле
+  // отладочные эффекты атаки перерисовываются только при изменении
+  // состояния (version); позиционные подсветки ниже едут каждый кадр
   if (worldState.version !== lastOverlayVersion) {
     lastOverlayVersion = worldState.version;
-    if (blockedDebug.visible) blockedDebug.update(world, hero.col, hero.row, 18);
     if (attackDebug.visible) {
       attackDebug.update(worldState.activeEffects().flatMap((e) => e.cells));
     }
-    if (facingDebug.visible) {
-      const f = FACING_BY_POSE[hero.pose];
-      // точка взгляда — передний ряд тела: центр (col+1, row+1) + 1 шаг;
-      // она же начало координат паттерна (`@` в маске)
-      facingDebug.update([{ col: hero.col + 1 + f.dcol, row: hero.row + 1 + f.drow }]);
-    }
-    if (healthBars.visible) {
-      healthBars.update([hero, ...agents.map((a) => a.character)]);
-    }
   }
-  // отладочный контур стоит логически: видно, пересекает ли спрайт границы
-  updatePlayerOutline(playerOutline, hero.col, hero.row);
+  // подсветка зон, контур, взгляд и шкалы следуют за визуальной позицией
+  // спрайтов (твин), чтобы не прыгать по логическим клеткам
+  if (blockedDebug.visible) {
+    blockedDebug.update(roster, heroView.mesh.position.x, heroView.mesh.position.z, 18);
+  }
+  if (facingDebug.visible) {
+    const f = FACING_BY_POSE[hero.pose];
+    // точка взгляда — передний ряд тела: центр (col+1, row+1) + 1 шаг;
+    // она же начало координат паттерна (`@` в маске)
+    facingDebug.update([
+      {
+        col: heroView.mesh.position.x + 1 + f.dcol,
+        row: heroView.mesh.position.z + 1 + f.drow,
+      },
+    ]);
+  }
+  if (healthBars.visible) {
+    healthBars.update(rosterCharacters, visualPosition);
+  }
+  updatePlayerOutline(playerOutline, heroView.mesh.position.x, heroView.mesh.position.z);
 
   perf.beginPhase("manager");
   if (followCamera) {
@@ -319,8 +327,10 @@ engine.runRenderLoop(() => {
     // остаётся на месте упреждения и не откатывается назад
     const lead = stepVector(heroBrain.directions);
     if (lead.dcol !== 0 || lead.drow !== 0) lastLead = lead;
-    const targetX = hero.centerX + lastLead.dcol * FOLLOW_LEAD;
-    const targetZ = hero.centerZ + lastLead.drow * FOLLOW_LEAD;
+    const targetX =
+      heroView.mesh.position.x + PLAYER_FOOTPRINT / 2 + lastLead.dcol * FOLLOW_LEAD;
+    const targetZ =
+      heroView.mesh.position.z + PLAYER_FOOTPRINT / 2 + lastLead.drow * FOLLOW_LEAD;
     camera.position.x = followStep(camera.position.x, targetX, dt, CAMERA_FOLLOW_RESPONSE);
     camera.position.z = followStep(camera.position.z, targetZ, dt, CAMERA_FOLLOW_RESPONSE);
   }
@@ -363,7 +373,6 @@ window.addEventListener("resize", () => {
   attackDebug,
   facingDebug,
   healthBars,
-  factionRings,
   attack,
   worldState,
   game,

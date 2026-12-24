@@ -9,14 +9,14 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
-import { PLAYER_FOOTPRINT } from "../player";
+import { PLAYER_FOOTPRINT, PLAYER_SPRITE_SIZE } from "../player";
 import type { Character } from "./character";
 
 /** Ширина шкалы в тайлах. */
 export const BAR_WIDTH = 2;
 /** Высота шкалы в тайлах. */
 const BAR_HEIGHT = 0.3;
-/** Зазор между верхним краем футпринта и шкалой. */
+/** Зазор между верхом спрайта и шкалой. */
 const BAR_GAP = 0.25;
 /** Высота шкалы над спрайтом (PLAYER_Y = 0.15). */
 const BAR_Y = 0.2;
@@ -90,8 +90,15 @@ export class HealthBarDebug {
     return this.enabled;
   }
 
-  /** Перерисовать шкалы по персонажам; мёртвые пропускаются. */
-  update(characters: readonly Character[]): void {
+  /**
+   * Перерисовать шкалы по персонажам; мёртвые пропускаются.
+   * visualPosition — необязательная функция визуальной позиции
+   * (твинящийся меш): тогда шкала едет плавно вместе со спрайтом.
+   */
+  update(
+    characters: readonly Character[],
+    visualPosition?: (character: Character) => { x: number; z: number },
+  ): void {
     const bg = emptyBatch();
     const high = emptyBatch();
     const mid = emptyBatch();
@@ -100,9 +107,13 @@ export class HealthBarDebug {
       if (!character.alive) continue;
       const { hp, maxHp } = character.stats;
       const fraction = Math.max(0, Math.min(1, hp / maxHp));
-      // по центру футпринта по X; над верхним краем (row+3) по Z
-      const x0 = character.col + (PLAYER_FOOTPRINT - BAR_WIDTH) / 2;
-      const z0 = character.row + PLAYER_FOOTPRINT + BAR_GAP;
+      // по центру футпринта по X; над головой — над верхом спрайта
+      // (спрайт выше футпринта и уходит вверх за его пределы)
+      const pos = visualPosition
+        ? visualPosition(character)
+        : { x: character.col, z: character.row };
+      const x0 = pos.x + (PLAYER_FOOTPRINT - BAR_WIDTH) / 2;
+      const z0 = pos.z + PLAYER_SPRITE_SIZE + BAR_GAP;
       addQuad(bg, x0, z0, x0 + BAR_WIDTH, z0 + BAR_HEIGHT);
       const width = BAR_WIDTH * fraction;
       if (width <= 0) continue;

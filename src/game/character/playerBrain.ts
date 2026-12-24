@@ -34,7 +34,9 @@ export class PlayerBrain {
     }
     this.cooldown -= dtSeconds;
     if (this.cooldown > 0) return null;
-    this.cooldown = PLAYER_STEP_INTERVAL;
+    // сохраняем остаток (перебор dt) — средний интервал шагов ровный,
+    // без «плавающей» каденции из-за округления до кадров
+    this.cooldown = Math.max(0, this.cooldown + PLAYER_STEP_INTERVAL);
     const active = this.dirs.size > 0 ? this.dirs : this.tapBuffer;
     const { dcol, drow } = stepVector(active);
     this.tapBuffer.clear();

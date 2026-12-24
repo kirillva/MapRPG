@@ -6,6 +6,10 @@ import { WORLD_SIZE } from "../config";
 import { createTestEngine } from "../testUtils";
 import {
   PLAYER_FOOTPRINT,
+  PLAYER_MOVE_SPEED,
+  PLAYER_SPRITE_SCALE,
+  PLAYER_STEP_INTERVAL,
+  PLAYER_ZORDER_STEP,
   Player,
   createPlayerMesh,
   createPlayerOutline,
@@ -157,9 +161,44 @@ describe("stepMeshPosition", () => {
       expect(mesh.position.z).toBeCloseTo(4, 2);
 
       // один большой шаг садится ровно в цель
-      stepMeshPosition(mesh, 10, 10, 1);
+      stepMeshPosition(mesh, 10, 10, 2);
       expect(mesh.position.x).toBe(10);
       expect(mesh.position.z).toBe(10);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
+  it("движется с постоянной скоростью — один тайл за интервал шага", () => {
+    const engine = createTestEngine();
+    const scene = new Scene(engine);
+    const mesh = createPlayerMesh(scene);
+    try {
+      mesh.position.x = 0;
+      mesh.position.z = 0;
+      // за интервал шага меш проходит ровно один тайл по каждой оси
+      stepMeshPosition(mesh, 1, 0, PLAYER_STEP_INTERVAL);
+      expect(mesh.position.x).toBeCloseTo(1, 5);
+      expect(PLAYER_MOVE_SPEED * PLAYER_STEP_INTERVAL).toBeCloseTo(1, 5);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
+  it("задаёт порядок отрисовки по Z: нижний на экране рисуется поверх верхнего", () => {
+    const engine = createTestEngine();
+    const scene = new Scene(engine);
+    const upper = createPlayerMesh(scene, "upper");
+    const lower = createPlayerMesh(scene, "lower");
+    try {
+      stepMeshPosition(upper, 0, 10, 2);
+      stepMeshPosition(lower, 0, 5, 2);
+      // выше по экрану = больший мировой Z; нижний должен рисоваться позже
+      expect(lower.alphaIndex).toBeGreaterThan(upper.alphaIndex);
+      // порядок обновляется плавно вместе с позицией (по Z меша)
+      expect(upper.alphaIndex).toBe(Math.round((WORLD_SIZE - 10) * PLAYER_ZORDER_STEP));
     } finally {
       scene.dispose();
       engine.dispose();
@@ -178,7 +217,22 @@ describe("createPlayerMesh", () => {
       expect(mesh.position.y).toBeCloseTo(0.15);
       expect(mesh.isPickable).toBe(false);
       expect(mesh.getVerticesData("uv")).not.toBeNull();
-      expect(Math.max(...mesh.getVerticesData("position")!)).toBe(PLAYER_FOOTPRINT);
+
+      // спрайт крупнее футпринта: низ (основание) на нижней границе
+      // футпринта, по X отцентрирован, верх уходит вверх за пределы 3×3
+      const positions = mesh.getVerticesData("position")!;
+      const xs: number[] = [];
+      const zs: number[] = [];
+      for (let i = 0; i < positions.length; i += 3) {
+        xs.push(positions[i]);
+        zs.push(positions[i + 2]);
+      }
+      const spriteSize = PLAYER_FOOTPRINT * PLAYER_SPRITE_SCALE;
+      expect(Math.min(...zs)).toBe(0);
+      expect(Math.max(...zs)).toBe(spriteSize);
+      expect(spriteSize).toBeGreaterThan(PLAYER_FOOTPRINT);
+      expect((Math.min(...xs) + Math.max(...xs)) / 2).toBe(PLAYER_FOOTPRINT / 2);
+      expect(Math.max(...xs) - Math.min(...xs)).toBe(spriteSize);
 
       const material = mesh.material as StandardMaterial;
       expect(material.disableLighting).toBe(true);

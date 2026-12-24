@@ -43,13 +43,14 @@ describe("HealthBarDebug", () => {
       expect(bars.fillMid.getTotalVertices()).toBe(4);
       expect(bars.fillLow.getTotalVertices()).toBe(4);
 
-      // подложка full: x 10.5..12.5 (по центру футпринта), z 13.25..13.55
+      // подложка full: x 10.5..12.5 (по центру футпринта),
+      // z 16.25..16.55 (над верхом спрайта: row + 6 + 0.25)
       const positions = bars.bg.getVerticesData("position");
       expect(positions).not.toBeNull();
       expect(positions![0]).toBe(10.5);
-      expect(positions![2]).toBe(13.25);
+      expect(positions![2]).toBe(16.25);
       expect(positions![3]).toBe(12.5);
-      expect(positions![8]).toBeCloseTo(13.55, 5);
+      expect(positions![8]).toBeCloseTo(16.55, 5);
 
       // полоса full: вся ширина (hp полон)
       const high = bars.fillHigh.getVerticesData("position");

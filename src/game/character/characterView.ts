@@ -27,6 +27,9 @@ export class CharacterView {
 
   constructor(scene: Scene, character: Character, name: string) {
     this.mesh = createPlayerMesh(scene, name);
+    // старт ровно в логической клетке: без движения из (0,0) на первом кадре
+    this.mesh.position.x = character.col;
+    this.mesh.position.z = character.row;
     this.syncPose(character);
   }
 

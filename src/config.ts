@@ -30,7 +30,7 @@ export const WORLD_SIZE = CHUNK_COLUMNS * CHUNK_SIZE;
 export const CAMERA_HEIGHT = 100;
 
 /** Общий видимый размер мира по вертикали экрана (зум). */
-export const VIEW_HEIGHT = 24;
+export const VIEW_HEIGHT = 36;
 
 /** Скорость панорамирования стрелками, единиц мира в секунду. */
 export const PAN_SPEED = 80;

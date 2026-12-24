@@ -20,12 +20,30 @@ import { playerPoseUrl } from "../characters/runtime";
 /** Сторона футпринта в тайлах (персонаж занимает 3×3 клетки). */
 export const PLAYER_FOOTPRINT = 3;
 
+/**
+ * Масштаб спрайта относительно футпринта (только визуал, коллизии не
+ * меняются): спрайт в 2 раза крупнее клеток, его нижняя половина —
+ * основание персонажа — ложится на 3×3 футпринта, а верхняя часть тела
+ * и голова уходят вверх за пределы этих клеток.
+ */
+export const PLAYER_SPRITE_SCALE = 2;
+
+/** Сторона квадрата спрайта в единицах мира (ширина = высота). */
+export const PLAYER_SPRITE_SIZE = PLAYER_FOOTPRINT * PLAYER_SPRITE_SCALE;
+
 /** Интервал шага при зажатом направлении, секунд. */
 export const PLAYER_STEP_INTERVAL = 0.15;
 
 /**
- * Скорость плавного твина меша к целевой клетке (1/сек):
- * логическая позиция персонажа — целые клетки, меш догоняет её плавно.
+ * Скорость плавного движения меша к целевой клетке (единиц мира в секунду):
+ * ровно один тайл за интервал шага — при зажатом направлении спрайт едет
+ * непрерывно, без «догоняю-останавливаюсь» пульсаций.
+ */
+export const PLAYER_MOVE_SPEED = 1 / PLAYER_STEP_INTERVAL;
+
+/**
+ * Скорость экспоненциального сближения (1/сек) — оставлена для кольца
+ * сторон (скрыто); спрайт персонажа движется с PLAYER_MOVE_SPEED.
  */
 export const PLAYER_MOVE_RESPONSE = 18;
 
@@ -119,15 +137,23 @@ export const DIRECTION_VECTORS: Readonly<Record<string, { x: number; z: number }
 };
 
 /**
- * Меш персонажа: квадрат FOOTPRINT×FOOTPRINT с текстурой позы.
- * Позиция обновляется каждый кадр из Player.col / Player.row.
+ * Меш персонажа: квадрат спрайта (FOOTPRINT × PLAYER_SPRITE_SCALE) с текстурой
+ * позы. Низ спрайта стоит на нижней границе футпринта (основание на 3×3),
+ * верх уходит вверх (+Z) за его пределы. Позиция обновляется каждый кадр из
+ * Player.col / Player.row.
  */
 export function createPlayerMesh(scene: Scene, name = "player"): Mesh {
-  const s = PLAYER_FOOTPRINT;
+  const f = PLAYER_FOOTPRINT;
+  const s = PLAYER_SPRITE_SIZE;
+  // Квад шире и выше футпринта: по X центр совпадает с центром футпринта,
+  // по Z низ (основание спрайта) лежит на нижней границе футпринта (z = 0),
+  // а верх уходит вверх (+Z) за его пределы.
+  const x0 = (f - s) / 2;
+  const x1 = x0 + s;
   const mesh = new Mesh(name, scene);
 
   const vertexData = new VertexData();
-  vertexData.positions = new Float32Array([0, 0, 0, s, 0, 0, s, 0, s, 0, 0, s]);
+  vertexData.positions = new Float32Array([x0, 0, 0, x1, 0, 0, x1, 0, s, x0, 0, s]);
   vertexData.normals = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]);
   vertexData.uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
   vertexData.indices = new Uint32Array([1, 2, 3, 0, 1, 3]);
@@ -149,13 +175,33 @@ export function createPlayerMesh(scene: Scene, name = "player"): Mesh {
 }
 
 /**
- * Плавный твин: меш догоняет целевую клетку (col, row) экспоненциально.
- * Вызывается каждый кадр с dt из рендер-цикла.
+ * Шаг alphaIndex на единицу мира по Z: прозрачные спрайты рисуются в
+ * порядке возрастания alphaIndex, поэтому персонаж ниже по экрану
+ * (меньший Z) получает больший индекс и перекрывает того, кто выше.
+ */
+export const PLAYER_ZORDER_STEP = 100;
+
+/**
+ * Плавное движение меша к целевой клетке (col, row) с постоянной скоростью
+ * PLAYER_MOVE_SPEED: при равномерных шагах через PLAYER_STEP_INTERVAL
+ * спрайт едет непрерывно, без ускорений/остановок внутри шага.
+ * Заодно обновляет порядок отрисовки по Z: чем ниже спрайт на экране
+ * (меньше Z), тем позже он рисуется и тем самым оказывается поверх.
  */
 export function stepMeshPosition(mesh: Mesh, col: number, row: number, dtSeconds: number): void {
-  const blend = Math.min(1, dtSeconds * PLAYER_MOVE_RESPONSE);
-  mesh.position.x += (col - mesh.position.x) * blend;
-  mesh.position.z += (row - mesh.position.z) * blend;
+  const dx = col - mesh.position.x;
+  const dz = row - mesh.position.z;
+  const distance = Math.max(Math.abs(dx), Math.abs(dz));
+  const maxStep = PLAYER_MOVE_SPEED * dtSeconds;
+  if (distance <= maxStep) {
+    mesh.position.x = col;
+    mesh.position.z = row;
+  } else if (distance > 0 && maxStep > 0) {
+    const k = maxStep / distance;
+    mesh.position.x += dx * k;
+    mesh.position.z += dz * k;
+  }
+  mesh.alphaIndex = Math.round((WORLD_SIZE - mesh.position.z) * PLAYER_ZORDER_STEP);
 }
 
 /** Контур отладки: цвет границ футпринта. */
@@ -190,10 +236,10 @@ export function createPlayerOutline(scene: Scene): Mesh {
   return outline;
 }
 
-/** Ставит контур в логическую клетку (без твина). */
-export function updatePlayerOutline(outline: Mesh, col: number, row: number): void {
-  outline.position.x = col;
-  outline.position.z = row;
+/** Ставит контур в визуальную позицию спрайта (плавно, вместе с твином). */
+export function updatePlayerOutline(outline: Mesh, x: number, z: number): void {
+  outline.position.x = x;
+  outline.position.z = z;
 }
 
 /** Кеш текстур поз на меш (текстуры принадлежат сцене меша). */

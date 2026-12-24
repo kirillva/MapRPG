@@ -1,8 +1,8 @@
 /**
- * Блуждание + охота на чужих: раз в 7–27 ответов мира случайный шаг или
- * ожидание; если враг в радиусе 3 клеток от центра — атака (если оружие
- * умеет бить). Своя/чужая — по связям сторон из реестра (factions.ts).
- * Seeded-ГСЧ — поведение детерминировано.
+ * Блуждание + охота на чужих: каждый ответ мира ИИ что-то делает —
+ * атакует врага в радиусе 3 клеток от центра (если оружие умеет бить)
+ * или шагает в случайном из 8 направлений. Своя/чужая — по связям сторон
+ * из реестра (factions.ts). Seeded-ГСЧ — поведение детерминировано.
  */
 import { mulberry32 } from "../../../map/generate";
 import { PLAYER_FOOTPRINT } from "../../player";
@@ -14,17 +14,27 @@ import { AIBrain } from "./aiBrain";
 /** Радиус обнаружения врага в клетках от центра футпринта. */
 const DETECT_RANGE = 3;
 
+/** Восемь направлений шага (без ожидания — ИИ действует каждый ход). */
+const STEP_DIRECTIONS: readonly (readonly [number, number])[] = [
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+  [-1, 0],
+  [1, 0],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+];
+
 export class WanderBrain extends AIBrain {
-  private turns: number;
   private readonly rnd: () => number;
 
   constructor(seed: number) {
     super();
     this.rnd = mulberry32(seed);
-    this.turns = Math.floor(this.rnd() * 20);
   }
 
-  override decide(ctx: BrainContext): Action | null {
+  override decide(ctx: BrainContext): Action {
     // проверка врагов среди всех персонажей — если есть и оружие умеет бить, атака
     const pattern = ctx.attackPatternFor(ctx.self);
     if (pattern) {
@@ -32,12 +42,8 @@ export class WanderBrain extends AIBrain {
       if (enemy) return { kind: "attack", pattern };
     }
 
-    this.turns -= 1;
-    if (this.turns > 0) return null;
-    this.turns = 7 + Math.floor(this.rnd() * 20);
-    const dcol = Math.floor(this.rnd() * 3) - 1;
-    const drow = Math.floor(this.rnd() * 3) - 1;
-    if (dcol === 0 && drow === 0) return { kind: "wait" };
+    // без врага — каждый ход шаг в случайном направлении
+    const [dcol, drow] = STEP_DIRECTIONS[Math.floor(this.rnd() * STEP_DIRECTIONS.length)];
     return { kind: "step", dcol, drow };
   }
 

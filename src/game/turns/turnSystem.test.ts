@@ -95,9 +95,28 @@ describe("WanderBrain", () => {
       allCharacters: () => world.all(),
     };
 
-    // может быть step/wait, но не attack (свой — faction та же)
+    // каждый ход — шаг, но не attack (свой — faction та же)
     const action = brain.decide(ctx);
-    expect(action?.kind).not.toBe("attack");
+    expect(action.kind).toBe("step");
+  });
+
+  it("действует каждый ход: никогда не пропускает и не ждёт", () => {
+    const world = new CharacterWorld();
+    const ai = new Character("ai", 10, 10, aiParams, catalog, "red");
+    world.add(ai);
+    const brain = new WanderBrain(12345);
+    const ctx: BrainContext = {
+      self: ai,
+      target: ai,
+      world,
+      attackPatternFor: () => undefined,
+      allCharacters: () => world.all(),
+    };
+    for (let turn = 0; turn < 30; turn++) {
+      const action = brain.decide(ctx);
+      expect(action).not.toBeNull();
+      expect(action.kind).toBe("step");
+    }
   });
 });
 
