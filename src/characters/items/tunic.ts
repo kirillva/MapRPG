@@ -1,7 +1,7 @@
-/** Туника: залп + вырез горловины + пояс. */
-import { LINE } from "../params";
+/** Туника: рукава с манжетами, вырез-горловина, планка с пуговицами, пояс. */
+import { LINE, OUTLINE, type CharacterParams } from "../params";
 import { CX, type BodyMetrics } from "../metrics";
-import type { CharacterParams } from "../params";
+import { darken } from "../../utils/color";
 import { ItemBase } from "./base";
 import type { ItemLayer, ItemPalette } from "./types";
 
@@ -14,10 +14,35 @@ export class Tunic extends ItemBase {
   }
 
   private dress(m: BodyMetrics, c: ItemPalette, withNeck: boolean): string {
-    const neck = withNeck
-      ? `<path d="M ${CX - (m.torso.shoulderR.x - CX - 2)} ${m.torso.topY + 1} Q ${CX} ${m.torso.topY + 5} ${m.torso.shoulderR.x - 2} ${m.torso.topY + 1}" fill="none" stroke="${c.secondary}" stroke-width="${LINE}"/>`
-      : "";
-    return [neck, this.belt(c, m)].filter(Boolean).join("\n  ");
+    const parts: string[] = [];
+    const l = m.torso.shoulderL.x + 2;
+    const r = m.torso.shoulderR.x - 2;
+    const y = m.torso.topY;
+    if (withNeck) {
+      // открытый вырез с отделкой
+      const neck = `<path d="M ${l} ${y + 1.5} Q ${CX} ${y + 7} ${r} ${y + 1.5} L ${r - 1.6} ${y - 0.5} Q ${CX} ${y + 4} ${l + 1.6} ${y - 0.5} Z" fill="${c.secondary}" stroke="${OUTLINE}" stroke-width="${LINE}" stroke-linejoin="round"/>`;
+      const placket = `<path d="M ${CX} ${y + 6} V ${m.torso.hipY - 1}" stroke="${darken(c.primary, 0.72)}" stroke-width="${LINE}"/>`;
+      const buttons = [
+        `<circle cx="${CX}" cy="${y + 10}" r="1" fill="${c.accent}"/>`,
+        `<circle cx="${CX}" cy="${y + 15}" r="1" fill="${c.accent}"/>`,
+        `<circle cx="${CX}" cy="${y + 20}" r="1" fill="${c.accent}"/>`,
+      ];
+      parts.push(neck, placket, ...buttons);
+    } else {
+      // спина: кокетка-шов и короткая складка
+      const yoke = `<path d="M ${l} ${y + 4} Q ${CX} ${y + 6.5} ${r} ${y + 4}" fill="none" stroke="${darken(c.primary, 0.72)}" stroke-width="${LINE}"/>`;
+      parts.push(yoke);
+    }
+    // боковые швы-тени (мягко обозначают силуэт)
+    const hip = m.torso.hipY;
+    const half = m.torso.halfAt(hip) - 1.2;
+    const shade = darken(c.primary, 0.78);
+    const seams = [
+      `<path d="M ${CX - half} ${y + 8} Q ${CX - half - 1} ${hip} ${CX - half + 1} ${m.torso.bottomY - 2}" fill="none" stroke="${shade}" stroke-width="${LINE}"/>`,
+      `<path d="M ${CX + half} ${y + 8} Q ${CX + half + 1} ${hip} ${CX + half - 1} ${m.torso.bottomY - 2}" fill="none" stroke="${shade}" stroke-width="${LINE}"/>`,
+    ];
+    parts.push(...seams, this.belt(c, m));
+    return parts.join("\n  ");
   }
 
   renderFront(_p: CharacterParams, m: BodyMetrics, _uid: string, c: ItemPalette): ItemLayer[] {

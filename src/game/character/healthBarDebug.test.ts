@@ -37,11 +37,11 @@ describe("HealthBarDebug", () => {
       bars.update([full, hurt, dying, dead]);
 
       // 3 живых персонажа: 3 квада подложки
-      expect(bars.bg.getTotalVertices()).toBe(12);
+      expect(bars.activeQuads("bg")).toBe(3);
       // banda: full → high, hurt → mid, dying → low
-      expect(bars.fillHigh.getTotalVertices()).toBe(4);
-      expect(bars.fillMid.getTotalVertices()).toBe(4);
-      expect(bars.fillLow.getTotalVertices()).toBe(4);
+      expect(bars.activeQuads("high")).toBe(1);
+      expect(bars.activeQuads("mid")).toBe(1);
+      expect(bars.activeQuads("low")).toBe(1);
 
       // подложка full: x 10.5..12.5 (по центру футпринта),
       // z 16.25..16.55 (над верхом спрайта: row + 6 + 0.25)

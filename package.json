@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "generate": "tsx scripts/generate-map.ts",
     "build-tileset": "tsx scripts/build-tileset.ts",
+    "build-character-atlas": "tsx scripts/build-character-atlas.ts",
     "perf": "node --expose-gc --import tsx scripts/perf-bench.ts"
   },
   "dependencies": {

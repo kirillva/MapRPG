@@ -32,6 +32,8 @@ describe("PerfMonitor", () => {
     expect(stats.phases["manager"]).toBeDefined();
     expect(stats.phases["render"]).toBeDefined();
     expect(stats.fps).toBeGreaterThan(0);
+    expect(stats.intervalAvgMs).toBeGreaterThanOrEqual(0);
+    expect(stats.intervalMaxMs).toBeGreaterThanOrEqual(stats.intervalAvgMs);
     perf.dispose();
   });
 

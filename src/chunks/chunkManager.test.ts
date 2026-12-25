@@ -20,7 +20,12 @@ const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 
 function setup(loader: ChunkLoader, onError?: (error: unknown, row: number, col: number) => void) {
   const engine = createTestEngine();
   const scene = new Scene(engine);
-  const manager = new ChunkManager({ scene, loadChunk: loader, ...(onError ? { onError } : {}) });
+  const manager = new ChunkManager({
+    scene,
+    loadChunk: loader,
+    schedule: () => Promise.resolve(),
+    ...(onError ? { onError } : {}),
+  });
   return { engine, scene, manager };
 }
 

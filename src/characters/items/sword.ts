@@ -1,7 +1,7 @@
 /** Одноручный меч: клинок с fuller'ом, гарда, обмотанная рукоять, навершие. */
 import { LINE, OUTLINE, type CharacterParams } from "../params";
 import type { BodyMetrics } from "../metrics";
-import { darken } from "../../utils/color";
+import { darken, lighten } from "../../utils/color";
 import { ItemBase } from "./base";
 import type { ItemLayer, ItemPalette } from "./types";
 
@@ -18,14 +18,17 @@ export class Sword extends ItemBase {
       `<path d="M ${x - 1.75} ${y - 22} L ${x} ${y - 27} L ${x + 1.75} ${y - 22} L ${x + 1.75} ${y - 5} L ${x - 1.75} ${y - 5} Z" fill="${c.primary}" stroke="${OUTLINE}" stroke-width="${LINE}"/>`,
       // fuller — борозда клинка
       `<rect x="${x - 0.5}" y="${y - 21}" width="1" height="15" fill="${fuller}"/>`,
-      // гарда
-      `<rect x="${x - 4}" y="${y - 5.5}" width="8" height="2" fill="${c.accent}" stroke="${OUTLINE}" stroke-width="${LINE}"/>`,
+      // светлая кромка клинка (залитый блик без обводки)
+      `<path d="M ${x - 1.4} ${y - 21.5} L ${x - 0.3} ${y - 25.5} L ${x - 0.2} ${y - 6} L ${x - 1.1} ${y - 6} Z" fill="${lighten(c.primary, 0.35)}"/>`,
+      // гарда с чуть выгнутыми концами
+      `<path d="M ${x - 4.4} ${y - 5.8} Q ${x} ${y - 4.4} ${x + 4.4} ${y - 5.8} L ${x + 3.7} ${y - 3.6} Q ${x} ${y - 2.6} ${x - 3.7} ${y - 3.6} Z" fill="${c.accent}" stroke="${OUTLINE}" stroke-width="${LINE}" stroke-linejoin="round"/>`,
       // рукоять с обмоткой
-      `<rect x="${x - 1}" y="${y - 3.5}" width="2" height="4.5" fill="${c.secondary}" stroke="${OUTLINE}" stroke-width="${LINE}"/>`,
-      `<rect x="${x - 1}" y="${y - 2.6}" width="2" height="0.8" fill="${wrap}"/>`,
-      `<rect x="${x - 1}" y="${y - 1.2}" width="2" height="0.8" fill="${wrap}"/>`,
-      // навершие
+      `<rect x="${x - 1}" y="${y - 3.2}" width="2" height="4.2" fill="${c.secondary}" stroke="${OUTLINE}" stroke-width="${LINE}"/>`,
+      `<rect x="${x - 1}" y="${y - 2.4}" width="2" height="0.8" fill="${wrap}"/>`,
+      `<rect x="${x - 1}" y="${y - 1.1}" width="2" height="0.8" fill="${wrap}"/>`,
+      // навершие с бликом
       `<circle cx="${x}" cy="${y + 1.5}" r="1.5" fill="${c.accent}"/>`,
+      `<circle cx="${x - 0.4}" cy="${y + 1.1}" r="0.5" fill="${lighten(c.accent, 0.35)}"/>`,
     ].join("\n  ");
   }
 

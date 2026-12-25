@@ -13,10 +13,16 @@ export interface PhaseStats {
 }
 
 export interface PerfStats {
+  /** Реальный FPS по интервалам между кадрами (rAF), а не по CPU-времени. */
   fps: number;
+  /** CPU-время работы в кадре (beginFrame..endFrame), мс. */
   frameAvgMs: number;
   frameP95Ms: number;
   frameMaxMs: number;
+  /** Реальные интервалы между кадрами (включая ожидание vsync), мс. */
+  intervalAvgMs: number;
+  intervalP95Ms: number;
+  intervalMaxMs: number;
   /** p95 длительностей фаз кадра, мс, по имени фазы. */
   phases: Record<string, PhaseStats>;
   /** Счётчик блокировок main thread > 50 мс (PerformanceObserver longtask). */
@@ -41,8 +47,10 @@ function summarize(samples: number[]): PhaseStats {
  */
 export class PerfMonitor {
   private readonly frameTimes: number[] = [];
+  private readonly frameIntervals: number[] = [];
   private readonly phaseSamples = new Map<string, number[]>();
   private frameStart = 0;
+  private lastFrameStart: number | null = null;
   private readonly phaseStart = new Map<string, number>();
   private longTasks = 0;
   private readonly observer: PerformanceObserver | null = null;
@@ -57,7 +65,13 @@ export class PerfMonitor {
   }
 
   beginFrame(): void {
-    this.frameStart = now();
+    const t = now();
+    if (this.lastFrameStart !== null) {
+      this.frameIntervals.push(t - this.lastFrameStart);
+      if (this.frameIntervals.length > SAMPLES) this.frameIntervals.shift();
+    }
+    this.lastFrameStart = t;
+    this.frameStart = t;
     this.phaseStart.clear();
   }
 
@@ -91,16 +105,21 @@ export class PerfMonitor {
 
   getStats(): PerfStats {
     const frame = summarize(this.frameTimes);
+    const interval = summarize(this.frameIntervals);
     const phases: Record<string, PhaseStats> = {};
     for (const [name, samples] of this.phaseSamples) {
       phases[name] = summarize(samples);
     }
     const memory = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    const fpsNumerator = interval.avg > 0 ? interval.avg : frame.avg;
     return {
-      fps: frame.avg > 0 ? 1000 / frame.avg : 0,
+      fps: fpsNumerator > 0 ? 1000 / fpsNumerator : 0,
       frameAvgMs: frame.avg,
       frameP95Ms: frame.p95,
       frameMaxMs: frame.max,
+      intervalAvgMs: interval.avg,
+      intervalP95Ms: interval.p95,
+      intervalMaxMs: interval.max,
       phases,
       longTasks: this.longTasks,
       heapUsedBytes: memory ? memory.usedJSHeapSize : null,
@@ -117,23 +136,20 @@ export class PerfMonitor {
  * Точный детерминированный прокси GPU-памяти: буферы собирает наш код,
  * значит ожидаемый объём известен формулой.
  */
-function elementBytes(data: { length: number }): number {
-  const strided = data as { BYTES_PER_ELEMENT?: number };
-  return strided.BYTES_PER_ELEMENT ?? 4;
-}
-
 export function meshGeometryBytes(mesh: AbstractMesh): number {
+  // Без копирования вершин: размеры берём у GPU-буферов (getVerticesData
+  // аллоцировал бы мегабайты копий на каждый вызов).
+  const vertices = mesh.getTotalVertices();
   let bytes = 0;
   for (const kind of ["position", "normal", "color", "uv"] as const) {
-    const data = mesh.getVerticesData(kind);
-    if (data) {
-      bytes += data.length * elementBytes(data);
-    }
+    const buffer = mesh.getVertexBuffer(kind);
+    if (buffer) bytes += vertices * buffer.getSize(true);
   }
-  const indices = mesh.getIndices();
-  if (indices) {
-    bytes += indices.length * elementBytes(indices);
-  }
+  const geometry = mesh.geometry as unknown as {
+    _indices?: ArrayLike<number> & { BYTES_PER_ELEMENT?: number };
+  } | null;
+  const indices = geometry?._indices;
+  if (indices) bytes += indices.length * (indices.BYTES_PER_ELEMENT ?? 4);
   return bytes;
 }
 
@@ -212,8 +228,8 @@ export function createPerfPanel(
         ? `f/p ${extras.load.fetchParseMs.toFixed(1)} build ${extras.load.buildMs.toFixed(1)} total ${extras.load.totalMs.toFixed(1)} ms`
         : "—";
       element.textContent = [
-        `fps ${stats.fps.toFixed(1)} · frame p95 ${stats.frameP95Ms.toFixed(1)} / max ${stats.frameMaxMs.toFixed(1)} ms`,
-        `phases p95: manager ${phase("manager")} · render ${phase("render")} · hud ${phase("hud")} ms`,
+        `fps ${stats.fps.toFixed(1)} · interval p95 ${stats.intervalP95Ms.toFixed(1)} / max ${stats.intervalMaxMs.toFixed(1)} ms`,
+        `work p95 ${stats.frameP95Ms.toFixed(1)} / max ${stats.frameMaxMs.toFixed(1)} ms · phases manager ${phase("manager")} · render ${phase("render")} · hud ${phase("hud")}`,
         `draw ${extras.drawCalls ?? "—"} · meshes ${extras.activeMeshes} · geom ${mb(extras.geomBytes)} MB`,
         `heap ${extras.heapUsedBytes !== null ? mb(extras.heapUsedBytes) + " MB" : "—"} · longtasks ${stats.longTasks}`,
         `chunks ${extras.chunksActive} · pending ${extras.chunksPending} · load ${load}`,

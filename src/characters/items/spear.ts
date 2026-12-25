@@ -1,6 +1,7 @@
 /** Копьё: длинное древко + leaf-клинок по оси древка + булав на затыльнике. */
 import { LINE, OUTLINE, type CharacterParams } from "../params";
 import type { BodyMetrics } from "../metrics";
+import { lighten } from "../../utils/color";
 import { ItemBase } from "./base";
 import type { ItemLayer, ItemPalette } from "./types";
 
@@ -34,21 +35,28 @@ export class Spear extends ItemBase {
     const s = this.shaft(m);
     const hand = m.view === "side" ? m.torso.nearHand : m.torso.handRight;
     const w = 2;
+    const shaft = [
+      // древко с бликом
+      `<rect x="${s.x1}" y="${s.y1 - w / 2}" width="${s.len}" height="${w}" rx="${w / 2}" fill="${c.secondary}" stroke="${OUTLINE}" stroke-width="${LINE}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
+      `<rect x="${s.x1 + 2}" y="${s.y1 - w / 2 + 0.45}" width="${s.len - 3}" height="0.5" fill="${lighten(c.secondary, 0.3)}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
+      // перевязь под наконечником
+      `<rect x="${s.x2 + 3.5}" y="${s.y2 - w / 2 - 0.35}" width="2" height="${w + 0.7}" fill="${c.accent}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
+    ].join("\n  ");
     return [
+      ...this.layer("weaponRight", shaft, {
+        // копьё двуручное: обе кисти на древке
+        handRight: this.pointOnShaft(s, hand.y),
+        handLeft: this.pointOnShaft(s, hand.y - 8),
+      }),
       ...this.layer(
         "weaponRight",
         [
-          `<rect x="${s.x1}" y="${s.y1 - w / 2}" width="${s.len}" height="${w}" rx="${w / 2}" fill="${c.secondary}" stroke="${OUTLINE}" stroke-width="${LINE}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
           `<g transform="rotate(${s.ang} ${s.x2} ${s.y2})">
   <path d="M ${s.x2} ${s.y2 - 7} L ${s.x2 + 2} ${s.y2} L ${s.x2} ${s.y2 + 4} L ${s.x2 - 2} ${s.y2} Z" fill="${c.primary}" stroke="${OUTLINE}" stroke-width="${LINE}"/>
+  <path d="M ${s.x2} ${s.y2 - 5.5} L ${s.x2 + 0.8} ${s.y2 - 0.5} L ${s.x2} ${s.y2 + 2.5} Z" fill="${lighten(c.primary, 0.4)}"/>
 </g>`,
-          `<circle cx="${s.x1}" cy="${s.y1}" r="1.2" fill="${c.accent}"/>`,
+          `<circle cx="${s.x1}" cy="${s.y1}" r="1.3" fill="${c.accent}"/>`,
         ].join("\n  "),
-        {
-          // копьё двуручное: обе кисти на древке
-          handRight: this.pointOnShaft(s, hand.y),
-          handLeft: this.pointOnShaft(s, hand.y - 8),
-        },
       ),
     ];
   }

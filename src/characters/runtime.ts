@@ -41,20 +41,13 @@ export function saveParams(params: CharacterParams): void {
 
 let catalog: Map<string, CatalogEntry> = buildCatalog("");
 
-/** Подгрузка каталога (цвета/stats из CSV) до первого рендера персонажа. */
+/** Подгрузка каталога (цвета/stats из CSV) до создания персонажей. */
 export async function initCharacterRuntime(): Promise<void> {
   try {
     const response = await fetch("/data/items.csv");
     catalog = buildCatalog(await response.text());
   } catch {
     // дефолтные палитры — рабочий fallback
-  }
-  if (typeof document !== "undefined") {
-    try {
-      await warmPoseCache();
-    } catch {
-      // fallback — svg data URL из playerPoseUrl
-    }
   }
 }
 
@@ -134,7 +127,7 @@ export function poseDataUrlSync(
   return rasterCache.get(cacheKey(pose, params, overrides)) ?? null;
 }
 
-/** SVG-текстура позы сохранённого персонажа (ГГ): кеш → fallback svg-url. */
+/** SVG-текстура позы сохранённого персонажа (legacy-путь Player): кеш → fallback. */
 export function playerPoseUrl(pose: Pose): string {
   const params = loadParams();
   const view = POSE_VIEW[pose];
@@ -142,16 +135,5 @@ export function playerPoseUrl(pose: Pose): string {
   if (cached) return cached;
   return svgUrl(
     characterSvg(params, view, { size: 256, catalog, overrides: overridesFor(params, view) }),
-  );
-}
-
-/** Прогрев кеша поз ГГ (после загрузки каталога). */
-async function warmPoseCache(): Promise<void> {
-  const poses: Pose[] = ["front", "back", "left", "right"];
-  const params = loadParams();
-  await Promise.all(
-    poses.map(async (pose) => {
-      await poseDataUrl(pose, params, overridesFor(params, POSE_VIEW[pose]));
-    }),
   );
 }

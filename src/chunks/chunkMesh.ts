@@ -72,13 +72,14 @@ export function createChunkMaterial(scene: Scene, withTexture = true): StandardM
  * Порядок обхода вершин воспроизводит CreateGroundVertexData,
  * поэтому лица видны при взгляде сверху.
  */
-export function buildChunkMesh(
+/** Подшаги сборки чанка (по половине строк), чтобы не блокировать кадр. */
+function* buildChunkMeshSteps(
   chunk: TileChunk,
   row: number,
   col: number,
   scene: Scene,
   material: StandardMaterial,
-): Mesh {
+): Generator<void, Mesh, void> {
   const width = chunk.width;
   const height = chunk.height;
   const tileCount = width * height;
@@ -95,18 +96,23 @@ export function buildChunkMesh(
   // Цвета в узлах сетки чанка (width+1 × height+1) — гладкое поле.
   const gridW = width + 1;
   const gridColors = new Float32Array(gridW * (height + 1) * 3);
-  for (let gz = 0; gz <= height; gz++) {
-    for (let gx = 0; gx <= width; gx++) {
-      const c = groundColorAt(
-        MAP_SEED,
-        originX + gx * TILE_SIZE,
-        originZ + gz * TILE_SIZE,
-      );
-      const gi = (gz * gridW + gx) * 3;
-      gridColors[gi] = c[0];
-      gridColors[gi + 1] = c[1];
-      gridColors[gi + 2] = c[2];
+  const colorSlice = Math.max(1, Math.ceil((height + 1) / 3));
+  for (let start = 0; start <= height; start += colorSlice) {
+    const end = Math.min(height + 1, start + colorSlice);
+    for (let gz = start; gz < end; gz++) {
+      for (let gx = 0; gx <= width; gx++) {
+        const c = groundColorAt(
+          MAP_SEED,
+          originX + gx * TILE_SIZE,
+          originZ + gz * TILE_SIZE,
+        );
+        const gi = (gz * gridW + gx) * 3;
+        gridColors[gi] = c[0];
+        gridColors[gi + 1] = c[1];
+        gridColors[gi + 2] = c[2];
+      }
     }
+    yield;
   }
 
   let p = 0; // курсор positions (float-смещения)
@@ -115,71 +121,77 @@ export function buildChunkMesh(
   let uv = 0; // курсор uvs (float-смещения)
   let i = 0; // курсор indices
 
-  for (let tileRow = 0; tileRow < height; tileRow++) {
-    for (let tileCol = 0; tileCol < width; tileCol++) {
-      const x0 = originX + tileCol * TILE_SIZE;
-      const x1 = x0 + TILE_SIZE;
-      const z0 = originZ + tileRow * TILE_SIZE;
-      const z1 = z0 + TILE_SIZE;
-      const pb = p; // float-смещение первой вершины тайла
-      const vb = vi; // индекс первой вершины тайла
+  const tileSlice = Math.max(1, Math.ceil(height / 2));
+  for (let rowStart = 0; rowStart < height; rowStart += tileSlice) {
+    const rowEnd = Math.min(height, rowStart + tileSlice);
+    for (let tileRow = rowStart; tileRow < rowEnd; tileRow++) {
+      for (let tileCol = 0; tileCol < width; tileCol++) {
+        const x0 = originX + tileCol * TILE_SIZE;
+        const x1 = x0 + TILE_SIZE;
+        const z0 = originZ + tileRow * TILE_SIZE;
+        const z1 = z0 + TILE_SIZE;
+        const pb = p; // float-смещение первой вершины тайла
+        const vb = vi; // индекс первой вершины тайла
 
-      // v0 (x0,z0), v1 (x1,z0), v2 (x1,z1), v3 (x0,z1); y = CHUNK_Y
-      positions[pb] = x0;
-      positions[pb + 1] = CHUNK_Y;
-      positions[pb + 2] = z0;
-      positions[pb + 3] = x1;
-      positions[pb + 4] = CHUNK_Y;
-      positions[pb + 5] = z0;
-      positions[pb + 6] = x1;
-      positions[pb + 7] = CHUNK_Y;
-      positions[pb + 8] = z1;
-      positions[pb + 9] = x0;
-      positions[pb + 10] = CHUNK_Y;
-      positions[pb + 11] = z1;
-      p += 12;
+        // v0 (x0,z0), v1 (x1,z0), v2 (x1,z1), v3 (x0,z1); y = CHUNK_Y
+        positions[pb] = x0;
+        positions[pb + 1] = CHUNK_Y;
+        positions[pb + 2] = z0;
+        positions[pb + 3] = x1;
+        positions[pb + 4] = CHUNK_Y;
+        positions[pb + 5] = z0;
+        positions[pb + 6] = x1;
+        positions[pb + 7] = CHUNK_Y;
+        positions[pb + 8] = z1;
+        positions[pb + 9] = x0;
+        positions[pb + 10] = CHUNK_Y;
+        positions[pb + 11] = z1;
+        p += 12;
 
-      // углы тайла в сетке цветов: v0=gx,gz; v1=gx+1,gz; v2=gx+1,gz+1; v3=gx,gz+1
-      const g00 = (tileRow * gridW + tileCol) * 3;
-      const g10 = (tileRow * gridW + tileCol + 1) * 3;
-      const g11 = ((tileRow + 1) * gridW + tileCol + 1) * 3;
-      const g01 = ((tileRow + 1) * gridW + tileCol) * 3;
-      const cornerOffsets = [g00, g10, g11, g01];
-      for (let k = 0; k < 4; k++) {
-        const gi = cornerOffsets[k];
-        normals[(vi + k) * 3 + 1] = 1;
-        colors[c] = gridColors[gi];
-        colors[c + 1] = gridColors[gi + 1];
-        colors[c + 2] = gridColors[gi + 2];
-        colors[c + 3] = 1;
-        c += 4;
+        // углы тайла в сетке цветов: v0=gx,gz; v1=gx+1,gz; v2=gx+1,gz+1; v3=gx,gz+1
+        const g00 = (tileRow * gridW + tileCol) * 3;
+        const g10 = g00 + 3;
+        const g01 = g00 + gridW * 3;
+        const g11 = g01 + 3;
+        const g0 = vi * 3;
+        // 4 вершины: TL/TR/BR/BL в порядке v0..v3
+        for (let k = 0; k < 4; k++) {
+          const gi = k === 0 ? g00 : k === 1 ? g10 : k === 2 ? g11 : g01;
+          normals[g0 + k * 3 + 1] = 1;
+          colors[c] = gridColors[gi];
+          colors[c + 1] = gridColors[gi + 1];
+          colors[c + 2] = gridColors[gi + 2];
+          colors[c + 3] = 1;
+          c += 4;
+        }
+        // v0(u0,v0) v1(u1,v0) v2(u1,v1) v3(u0,v1) — UV в мировых тайлах
+        const u0 = x0 / GROUND_DETAIL_SPAN;
+        const u1 = x1 / GROUND_DETAIL_SPAN;
+        const v0 = z0 / GROUND_DETAIL_SPAN;
+        const v1 = z1 / GROUND_DETAIL_SPAN;
+        uvs[uv] = u0;
+        uvs[uv + 1] = v0;
+        uvs[uv + 2] = u1;
+        uvs[uv + 3] = v0;
+        uvs[uv + 4] = u1;
+        uvs[uv + 5] = v1;
+        uvs[uv + 6] = u0;
+        uvs[uv + 7] = v1;
+        uv += 8;
+        vi += 4;
+
+        // Winding, видимый сверху в left-handed-системе Babylon
+        // (аналогично CreateGroundVertexData): [v1,v2,v3] + [v0,v1,v3]
+        indices[i] = vb + 1;
+        indices[i + 1] = vb + 2;
+        indices[i + 2] = vb + 3;
+        indices[i + 3] = vb;
+        indices[i + 4] = vb + 1;
+        indices[i + 5] = vb + 3;
+        i += 6;
       }
-      // v0(u0,v0) v1(u1,v0) v2(u1,v1) v3(u0,v1) — UV в мировых тайлах
-      const u0 = x0 / GROUND_DETAIL_SPAN;
-      const u1 = x1 / GROUND_DETAIL_SPAN;
-      const v0 = z0 / GROUND_DETAIL_SPAN;
-      const v1 = z1 / GROUND_DETAIL_SPAN;
-      uvs[uv] = u0;
-      uvs[uv + 1] = v0;
-      uvs[uv + 2] = u1;
-      uvs[uv + 3] = v0;
-      uvs[uv + 4] = u1;
-      uvs[uv + 5] = v1;
-      uvs[uv + 6] = u0;
-      uvs[uv + 7] = v1;
-      uv += 8;
-      vi += 4;
-
-      // Winding, видимый сверху в left-handed-системе Babylon
-      // (аналогично CreateGroundVertexData): [v1,v2,v3] + [v0,v1,v3]
-      indices[i] = vb + 1;
-      indices[i + 1] = vb + 2;
-      indices[i + 2] = vb + 3;
-      indices[i + 3] = vb;
-      indices[i + 4] = vb + 1;
-      indices[i + 5] = vb + 3;
-      i += 6;
     }
+    yield;
   }
 
   const mesh = new Mesh(chunkMeshName(row, col), scene);
@@ -193,4 +205,46 @@ export function buildChunkMesh(
   mesh.material = material;
   mesh.isPickable = false;
   return mesh;
+}
+
+/**
+ * Синхронная сборка (тесты/бенчмарк/прямые вызовы).
+ */
+export function buildChunkMesh(
+  chunk: TileChunk,
+  row: number,
+  col: number,
+  scene: Scene,
+  material: StandardMaterial,
+): Mesh {
+  const it = buildChunkMeshSteps(chunk, row, col, scene, material);
+  let step = it.next();
+  while (!step.done) step = it.next();
+  return step.value;
+}
+
+/**
+ * Кооперативная сборка для рантайма: между половинами строк управление
+ * отдаётся планировщику (rAF), поэтому один чанк не даёт фриз >8 мс.
+ * `buildMs` — чистое время CPU-работы по слайсам, без ожидания кадров.
+ */
+export async function buildChunkMeshAsync(
+  chunk: TileChunk,
+  row: number,
+  col: number,
+  scene: Scene,
+  material: StandardMaterial,
+  schedule: () => Promise<void>,
+): Promise<{ mesh: Mesh; buildMs: number }> {
+  const it = buildChunkMeshSteps(chunk, row, col, scene, material);
+  const t0 = performance.now();
+  let step = it.next();
+  let buildMs = performance.now() - t0;
+  while (!step.done) {
+    await schedule();
+    const t = performance.now();
+    step = it.next();
+    buildMs += performance.now() - t;
+  }
+  return { mesh: step.value, buildMs };
 }

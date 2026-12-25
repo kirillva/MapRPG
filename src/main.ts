@@ -25,6 +25,7 @@ import { GRID_NAME } from "./debug/grid";
 import { debugFlags, setDebugEnabled } from "./debug/flags";
 import { Character } from "./game/character/character";
 import { CharacterView } from "./game/character/characterView";
+import { CharacterBatch } from "./game/character/characterBatch";
 import { CharacterWorld } from "./game/character/characterWorld";
 import { BlockedCellsDebug } from "./game/character/blockedCellsDebug";
 import { HealthBarDebug } from "./game/character/healthBarDebug";
@@ -41,6 +42,7 @@ import { TurnSystem } from "./game/turns/turnSystem";
 import type { Brain } from "./game/turns/brain";
 import { spawnPlacer } from "./game/spawn";
 import { currentCatalog, initCharacterRuntime, loadParams } from "./characters/runtime";
+import { loadCharacterAtlasManifest } from "./characters/atlasRuntime";
 import { initMapDb } from "./map/mapDb";
 import { SQL_WASM_URL } from "./map/wasmAsset";
 import { createScene } from "./scene";
@@ -52,7 +54,10 @@ if (!canvas) {
   throw new Error("Canvas #renderCanvas not found");
 }
 
-const engine = new Engine(canvas, true);
+// Без MSAA и без рендера в физическом DPR: канвас в CSS-пикселях —
+// полный экран земли при движении дешевле по fill/bandwidth (особенно на
+// HiDPI/встройках). Сглаживание спрайтов даёт суперсэмпл-атлас + bilinear.
+const engine = new Engine(canvas, false);
 const scene = createScene(engine);
 // createScene всегда создаёт TargetCamera (ортографическая камера вида сверху)
 const camera = scene.activeCamera as TargetCamera | null;
@@ -74,13 +79,14 @@ const chunkManager = new ChunkManager({ scene, loadChunk: createDbChunkLoader() 
 // каталог предметов (цвета/stats) и растры поз — до первых текстур
 await initCharacterRuntime();
 const catalog = currentCatalog();
+const atlasManifest = await loadCharacterAtlasManifest();
 
 // старт по центру карты: центр футпринта (col + FOOTPRINT/2) попадает в центр клетки
 const playerStart = WORLD_SIZE / 2 - Math.floor(PLAYER_FOOTPRINT / 2);
 // ГГ — персонаж из сохранённых настроек редактора
 const hero = new Character("hero", playerStart, playerStart, loadParams(), catalog, "blue");
 const heroBrain = new PlayerBrain();
-const heroView = new CharacterView(scene, hero, "player");
+const heroView = new CharacterView(hero, "player");
 const playerOutline = createPlayerOutline(scene);
 
 // отладка: подсветка занятых зон (единый флаг debugFlags, клавиша O)
@@ -91,8 +97,11 @@ const facingDebug = new AttackDebugView(scene, "#ffcc00", "facingDebug");
 // шкалы здоровья над головой (отладка)
 const healthBars = new HealthBarDebug(scene);
 // кольца сторон под персонажами скрыты (не подключаем к рендеру)
-// оверлеи перерисываются только при изменении version состояния, не каждый кадр
+// оверлеи перерисовываются только при изменении состояния (version),
+// движении/смене позы (anyViewMoved) или переключении отладки — не в idle каждый кадр
 let lastOverlayVersion = -1;
+let overlayForceDirty = true;
+let uiAccumulator = 0;
 const gridMesh = scene.getMeshByName(GRID_NAME);
 
 // паттерны атаки по оружию:sword — прямоугольник вперёд-влево
@@ -107,7 +116,8 @@ function applyDebugFlags(): void {
   attackDebug.setEnabled(debugFlags.enabled);
   facingDebug.setEnabled(debugFlags.enabled);
   healthBars.setEnabled(debugFlags.enabled);
-  if (debugFlags.enabled) blockedDebug.update(roster, heroView.mesh.position.x, heroView.mesh.position.z, 18);
+  overlayForceDirty = true;
+  if (debugFlags.enabled) blockedDebug.update(roster, heroView.x, heroView.z, 18);
 }
 
 /** Удар текущим оружием: действие через TurnSystem; подсветка — из state. */
@@ -140,7 +150,7 @@ const agents: { brain: AIBrain; view: CharacterView; character: Character }[] = 
 for (const [i, spawned] of placer.place().entries()) {
   agents.push({
     brain: new WanderBrain(7000 + i),
-    view: new CharacterView(scene, spawned.character, `ai${i}`),
+    view: new CharacterView(spawned.character, `ai${i}`),
     character: spawned.character,
   });
   world.add(spawned.character);
@@ -151,7 +161,9 @@ const roster: { character: Character; view: CharacterView }[] = [
 ];
 const rosterCharacters = roster.map((r) => r.character);
 const views = new Map<Character, CharacterView>(roster.map((r) => [r.character, r.view]));
-const visualPosition = (c: Character) => views.get(c)!.mesh.position;
+const visualPosition = (c: Character) => views.get(c)!;
+const viewList = roster.map((r) => r.view);
+const characterBatch = new CharacterBatch(scene, atlasManifest);
 applyDebugFlags();
 
 // TurnSystem: действие ГГ → ответы ИИ; смерть снимает с мира и прячет меш
@@ -239,6 +251,16 @@ const applyDirectionKeys = (): void => {
 };
 
 window.addEventListener("keydown", (event) => {
+  if (controlScheme === "pc" && event.code in KEY_DIRECTION) {
+    event.preventDefault(); // стрелки не прокручивают страницу (и при key-repeat)
+    if (event.repeat) return; // удержание уже в pressedDirections
+    const dir = KEY_DIRECTION[event.code];
+    pressedDirections.add(dir);
+    heroBrain.noteTap(dir); // tap внутри кадра не теряется
+    applyDirectionKeys();
+    return;
+  }
+  if (event.repeat) return;
   if (event.code === "KeyP") {
     perfPanel.toggle();
   }
@@ -250,13 +272,6 @@ window.addEventListener("keydown", (event) => {
   }
   if (event.code === "KeyF") {
     setFollow(!followCamera);
-  }
-  if (controlScheme === "pc" && event.code in KEY_DIRECTION) {
-    event.preventDefault(); // стрелки не прокручивают страницу
-    const dir = KEY_DIRECTION[event.code];
-    pressedDirections.add(dir);
-    heroBrain.noteTap(dir); // tap внутри кадра не теряется
-    applyDirectionKeys();
   }
 });
 
@@ -274,7 +289,7 @@ window.addEventListener(
   (event) => {
     if (event.code === "Space") {
       event.preventDefault();
-      attack();
+      if (!event.repeat) attack();
     }
   },
   true,
@@ -285,41 +300,44 @@ engine.runRenderLoop(() => {
   const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
 
   // мир «ждёт» игрока: действие ГГ → ответы ИИ через TurnSystem;
-  // views твинят меши и меняют позы каждый кадр
+  // views ведут визуальную позицию/позу, батч собирает квады из атласа
   const heroAction = heroBrain.update(dt);
   if (heroAction) game.act(heroAction, hero);
-  heroView.sync(hero, dt);
+  let anyViewMoved = heroView.sync(hero, dt);
   for (const agent of agents) {
-    agent.view.sync(agent.character, dt);
+    if (agent.view.sync(agent.character, dt)) anyViewMoved = true;
   }
-  // отладочные эффекты атаки перерисовываются только при изменении
-  // состояния (version); позиционные подсветки ниже едут каждый кадр
-  if (worldState.version !== lastOverlayVersion) {
+  // состояние/поза изменились → эффекты атаки перерисовать один раз
+  const versionChanged = worldState.version !== lastOverlayVersion;
+  if (versionChanged) {
     lastOverlayVersion = worldState.version;
     if (attackDebug.visible) {
       attackDebug.update(worldState.activeEffects().flatMap((e) => e.cells));
     }
   }
-  // подсветка зон, контур, взгляд и шкалы следуют за визуальной позицией
-  // спрайтов (твин), чтобы не прыгать по логическим клеткам
-  if (blockedDebug.visible) {
-    blockedDebug.update(roster, heroView.mesh.position.x, heroView.mesh.position.z, 18);
+  // позиционные подсветки/шкалы следует за твином спрайтов, но в idle
+  // (ничего не движется/не менялось) геометрию не пересобираем каждый кадр
+  if (overlayForceDirty || versionChanged || anyViewMoved) {
+    overlayForceDirty = false;
+    if (blockedDebug.visible) {
+      blockedDebug.update(roster, heroView.x, heroView.z, 18);
+    }
+    if (facingDebug.visible) {
+      const f = FACING_BY_POSE[hero.pose];
+      // точка взгляда — передний ряд тела: центр (col+1, row+1) + 1 шаг;
+      // она же начало координат паттерна (`@` в маске)
+      facingDebug.update([
+        {
+          col: heroView.x + 1 + f.dcol,
+          row: heroView.z + 1 + f.drow,
+        },
+      ]);
+    }
+    if (healthBars.visible) {
+      healthBars.update(rosterCharacters, visualPosition);
+    }
   }
-  if (facingDebug.visible) {
-    const f = FACING_BY_POSE[hero.pose];
-    // точка взгляда — передний ряд тела: центр (col+1, row+1) + 1 шаг;
-    // она же начало координат паттерна (`@` в маске)
-    facingDebug.update([
-      {
-        col: heroView.mesh.position.x + 1 + f.dcol,
-        row: heroView.mesh.position.z + 1 + f.drow,
-      },
-    ]);
-  }
-  if (healthBars.visible) {
-    healthBars.update(rosterCharacters, visualPosition);
-  }
-  updatePlayerOutline(playerOutline, heroView.mesh.position.x, heroView.mesh.position.z);
+  updatePlayerOutline(playerOutline, heroView.x, heroView.z);
 
   perf.beginPhase("manager");
   if (followCamera) {
@@ -327,14 +345,14 @@ engine.runRenderLoop(() => {
     // остаётся на месте упреждения и не откатывается назад
     const lead = stepVector(heroBrain.directions);
     if (lead.dcol !== 0 || lead.drow !== 0) lastLead = lead;
-    const targetX =
-      heroView.mesh.position.x + PLAYER_FOOTPRINT / 2 + lastLead.dcol * FOLLOW_LEAD;
-    const targetZ =
-      heroView.mesh.position.z + PLAYER_FOOTPRINT / 2 + lastLead.drow * FOLLOW_LEAD;
+    const targetX = heroView.x + PLAYER_FOOTPRINT / 2 + lastLead.dcol * FOLLOW_LEAD;
+    const targetZ = heroView.z + PLAYER_FOOTPRINT / 2 + lastLead.drow * FOLLOW_LEAD;
     camera.position.x = followStep(camera.position.x, targetX, dt, CAMERA_FOLLOW_RESPONSE);
     camera.position.z = followStep(camera.position.z, targetZ, dt, CAMERA_FOLLOW_RESPONSE);
   }
   chunkManager.update(camera.position.x, camera.position.z);
+  // единый батч персонажей из общего атласа частей (позиции/анимация/слои)
+  characterBatch.update(viewList, camera, dt, catalog);
   perf.endPhase("manager");
 
   perf.beginPhase("render");
@@ -342,17 +360,23 @@ engine.runRenderLoop(() => {
   perf.endPhase("render");
 
   perf.beginPhase("hud");
-  hud.update(camera.position.x, camera.position.z, chunkManager.activeCount);
-  const stats = perf.getStats();
-  perfPanel.update(stats, {
-    drawCalls: sceneInstrumentation.drawCallsCounter.current,
-    activeMeshes: scene.getActiveMeshes().length,
-    geomBytes: sceneGeometryBytes(scene, (mesh) => mesh.name.startsWith(CHUNK_MESH_PREFIX)),
-    heapUsedBytes: stats.heapUsedBytes,
-    chunksActive: chunkManager.activeCount,
-    chunksPending: chunkManager.pendingCount,
-    load: chunkManager.lastLoad,
-  });
+  // DOM-панели обновляем ~10 Гц, а не каждый кадр: иначе каждый кадр
+  // инвалидируется layout/paint и появляется микродёрганье при 60+ fps
+  uiAccumulator += dt;
+  if (uiAccumulator >= 0.1) {
+    uiAccumulator = 0;
+    hud.update(camera.position.x, camera.position.z, chunkManager.activeCount);
+    const stats = perf.getStats();
+    perfPanel.update(stats, {
+      drawCalls: sceneInstrumentation.drawCallsCounter.current,
+      activeMeshes: scene.getActiveMeshes().length,
+      geomBytes: sceneGeometryBytes(scene, (mesh) => mesh.name.startsWith(CHUNK_MESH_PREFIX)),
+      heapUsedBytes: stats.heapUsedBytes,
+      chunksActive: chunkManager.activeCount,
+      chunksPending: chunkManager.pendingCount,
+      load: chunkManager.lastLoad,
+    });
+  }
   perf.endPhase("hud");
 
   perf.endFrame();

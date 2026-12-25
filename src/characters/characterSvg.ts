@@ -8,7 +8,7 @@
  */
 import type { CharacterParams, View } from "./params";
 import { bodyMetrics, type BodyMetrics, type Point } from "./metrics";
-import { handCircle, torsoLayer, headLayer } from "./body";
+import { pedestalLayer, handCircle, torsoLayer, headLayer } from "./body";
 import { VISUALS, buildCatalog, type CatalogEntry } from "./items";
 import type { HandSlot, ItemLayer, ItemPart } from "./items/types";
 import { viewOverrides, type ViewOverrides } from "./overrides";
@@ -16,7 +16,7 @@ import { viewOverrides, type ViewOverrides } from "./overrides";
 /** Каталог без CSV: дефолтные палитры элементов. */
 const DEFAULT_CATALOG = buildCatalog("");
 
-type PartName = ItemPart | "torso" | "head";
+type PartName = ItemPart | "torso" | "head" | "base";
 
 /** Точка хвата + слот оружия, чей офсет двигает её вместе с предметом. */
 interface GripSource {
@@ -34,10 +34,10 @@ const HAND_SLOTS: readonly HandSlot[] = ["handLeft", "handRight"];
  * Оружие/руки: L — левая рука персонажа, R — правая.
  */
 const VIEW_ORDER: Record<View, PartName[]> = {
-  front: ["weaponRight", "weaponLeft", "handRight", "handLeft", "headwear", "head", "headwearBack", "outfit", "torso"],
-  back: ["headwear", "head", "headwearBack", "outfit", "torso", "handRight", "handLeft", "weaponRight", "weaponLeft"],
-  side: ["weaponLeft", "handLeft", "headwear", "head", "headwearBack", "outfit", "torso", "weaponRight", "handRight"],
-  right: ["handRight", "weaponRight", "headwear", "head", "headwearBack", "outfit", "torso", "handLeft", "weaponLeft"],
+  front: ["weaponRight", "weaponLeft", "handRight", "handLeft", "headwear", "head", "headwearBack", "outfit", "torso", "base"],
+  back: ["headwear", "head", "headwearBack", "outfit", "torso", "handRight", "handLeft", "weaponRight", "weaponLeft", "base"],
+  side: ["weaponLeft", "handLeft", "headwear", "head", "headwearBack", "outfit", "torso", "weaponRight", "handRight", "base"],
+  right: ["handRight", "weaponRight", "headwear", "head", "headwearBack", "outfit", "torso", "handLeft", "weaponLeft", "base"],
 };
 
 const BODY_METHOD: Record<View, "renderFront" | "renderBack" | "renderLeft"> = {
@@ -59,16 +59,18 @@ export interface CharacterLayer {
   svg: string;
 }
 
-/** Собирает слои предметов/тела по частям и попутно копит точки хвата. */
+/** Собирает слои предметов/тела по частям, копит точки хвата и позиции кистей. */
 function buildCharacterParts(
   p: CharacterParams,
   view: View,
   uid: string,
   catalog: Map<string, CatalogEntry> = DEFAULT_CATALOG,
-): { parts: Map<PartName, string[]>; grips: GripSources } {
+  overrides?: ViewOverrides,
+): { parts: Map<PartName, string[]>; hands: Record<HandSlot, Point> } {
   const m = bodyMetrics(p, view);
   const bodyMethod = BODY_METHOD[view];
   const weaponMethod = WEAPON_METHOD[view];
+  const ov = overrides ?? viewOverrides(view);
 
   const outfit = VISUALS.outfit[p.outfit];
   const headwear = VISUALS.headwear[p.headwear];
@@ -111,9 +113,11 @@ function buildCharacterParts(
   collect(headwear[bodyMethod](p, m, uid, headwearColors));
   collect(weapon[weaponMethod](p, m, uid, weaponColors));
   collect(shield[weaponMethod](p, m, uid, shieldColors));
+  const hands = resolveHandPositions(view, m, grips, ov);
   add("torso", torsoLayer(outfit.torsoFill(p, outfitColors), m, uid));
   add("head", headLayer(p, m, uid));
-  return { parts, grips };
+  add("base", pedestalLayer(m));
+  return { parts, hands };
 }
 
 /** Фиксированный якорь кисти из метрик тела (если предмет не задал хват). */
@@ -163,10 +167,8 @@ export function characterHandPositions(
   catalog: Map<string, CatalogEntry> = DEFAULT_CATALOG,
   overrides?: ViewOverrides,
 ): Record<HandSlot, Point> {
-  const m = bodyMetrics(p, view);
-  const { grips } = buildCharacterParts(p, view, "hands", catalog);
-  const ov = overrides ?? viewOverrides(view);
-  return resolveHandPositions(view, m, grips, ov);
+  const { hands } = buildCharacterParts(p, view, "hands", catalog, overrides);
+  return hands;
 }
 
 /** Слои персонажа для формы и вида. */
@@ -177,18 +179,29 @@ export function characterLayers(
   catalog: Map<string, CatalogEntry> = DEFAULT_CATALOG,
   overrides?: ViewOverrides,
 ): CharacterLayer[] {
+  const { parts, hands } = buildCharacterParts(p, view, uid, catalog, overrides);
   const m = bodyMetrics(p, view);
-  const { parts, grips } = buildCharacterParts(p, view, uid, catalog);
   // редактор передаёт несохранённый draft; игра/скрипты — сохранённые офсеты
   const ov = overrides ?? viewOverrides(view);
-  const hands = resolveHandPositions(view, m, grips, ov);
+
+  // Торс и одежда ОБРЕЗАЮТСЯ снизу по линии входа в основание (основание
+  // рисуется позади, не поверх торса): нижняя часть фигуры «уходит» в базу.
+  const cutY = m.torso.bottomY - 4.5;
+  const bodyClipId = `${uid}-bodycut`;
+  const clipBody = (svg: string): string =>
+    `<g clip-path="url(#${bodyClipId})">${svg}</g>`;
 
   // правый вид: тело/одежда/убор/кисти рисуются влево и зеркалятся;
   // части оружия уже самозеркалены внутри renderRight
   const flipped = view === "right";
   const mirror = (svg: string): string => `<g transform="translate(64 0) scale(-1 1)">${svg}</g>`;
 
-  const layers: CharacterLayer[] = [];
+  const layers: CharacterLayer[] = [
+    {
+      name: "bodyClip",
+      svg: `<clipPath id="${bodyClipId}"><path d="M 0 0 H 64 V ${cutY} H 0 Z"/></clipPath>`,
+    },
+  ];
   // в SVG более позднее нарисованное лежит СВЕРХУ, поэтому таблица
   // «передний план → задний» обходится с хвоста (рисуем от дальнего к ближнему)
   for (const part of [...VIEW_ORDER[view]].reverse()) {
@@ -209,6 +222,7 @@ export function characterLayers(
         svg = offset(svg, off.dx, off.dy);
       }
       if (flipped && part !== "weaponLeft" && part !== "weaponRight") svg = mirror(svg);
+      if (part === "outfit" || part === "torso") svg = clipBody(svg);
       layers.push({ name: part, svg });
     }
   }

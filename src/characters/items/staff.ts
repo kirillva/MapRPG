@@ -1,6 +1,7 @@
 /** Посох: цилиндр-древко + камень; держат две кисти на оси. */
 import { LINE, OUTLINE, type CharacterParams } from "../params";
 import type { BodyMetrics } from "../metrics";
+import { lighten } from "../../utils/color";
 import { ItemBase } from "./base";
 import type { ItemLayer, ItemPalette } from "./types";
 
@@ -37,13 +38,18 @@ export class Staff extends ItemBase {
     const s = this.shaft(m);
     const hand = m.view === "side" ? m.torso.nearHand : m.torso.handRight;
     const w = 3;
-    return this.layer(
-      "weaponRight",
-      [
-        `<rect x="${s.x1}" y="${s.y1 - w / 2}" width="${s.len}" height="${w}" rx="${w / 2}" fill="${c.primary}" stroke="${OUTLINE}" stroke-width="${LINE}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
-        `<circle cx="${s.x2}" cy="${s.y2 - 1}" r="2.6" fill="${c.accent}" stroke="${OUTLINE}" stroke-width="${LINE}"/>`,
-      ].join("\n  "),
-      {
+    const rod = [
+      // древко с бликом по оси
+      `<rect x="${s.x1}" y="${s.y1 - w / 2}" width="${s.len}" height="${w}" rx="${w / 2}" fill="${c.primary}" stroke="${OUTLINE}" stroke-width="${LINE}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
+      `<rect x="${s.x1 + 2}" y="${s.y1 - w / 2 + 0.55}" width="${s.len - 3}" height="0.65" fill="${lighten(c.primary, 0.3)}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
+      // обмотки-перевязи у камня и у навершия
+      `<rect x="${s.x1 + s.len - 6}" y="${s.y1 - w / 2 - 0.2}" width="1.4" height="${w + 0.4}" fill="${c.secondary}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
+      `<rect x="${s.x1 + 1}" y="${s.y1 - w / 2 - 0.2}" width="1.4" height="${w + 0.4}" fill="${c.secondary}" transform="rotate(${s.ang} ${s.x1} ${s.y1})"/>`,
+      // камень-навершие с бликом
+      `<circle cx="${s.x2}" cy="${s.y2 - 1}" r="2.6" fill="${c.accent}" stroke="${OUTLINE}" stroke-width="${LINE}"/>`,
+      `<circle cx="${s.x2 - 0.7}" cy="${s.y2 - 1.8}" r="0.75" fill="${lighten(c.accent, 0.45)}"/>`,
+    ].join("\n  ");
+    return this.layer("weaponRight", rod, {
         // посох двуручный: обе кисти на оси (нижняя и выше по древку)
         handRight: this.pointOnShaft(s, hand.y),
         handLeft: this.pointOnShaft(s, hand.y - 9),

@@ -4,13 +4,27 @@ import type { Scene } from "@babylonjs/core/scene";
 import { CHUNK_COLUMNS, CHUNK_ROWS } from "../config";
 import { chunkAt } from "../map/chunkCoords";
 import type { ChunkLoader } from "./chunkLoader";
-import { buildChunkMesh, chunkMeshName, createChunkMaterial } from "./chunkMesh";
+import { buildChunkMeshAsync, chunkMeshName, createChunkMaterial } from "./chunkMesh";
+
+/** Пауза между сборками соседних чанков (по умолчанию — следующий rAF). */
+export type ChunkScheduler = () => Promise<void>;
+
+const nextFrame: ChunkScheduler = () =>
+  new Promise<void>((resolve) => {
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => resolve());
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
 
 export interface ChunkManagerOptions {
   scene: Scene;
   loadChunk: ChunkLoader;
   /** Обработчик ошибок загрузки; по умолчанию — печать в консоль. */
   onError?: (error: unknown, row: number, col: number) => void;
+  /** Планировщик паузы между чанками (тесты подменяют на микрозадачу). */
+  schedule?: ChunkScheduler;
 }
 
 /** Задержки последней загруженной чанка, мс. */
@@ -37,6 +51,7 @@ export class ChunkManager {
   private readonly scene: Scene;
   private readonly loadChunk: ChunkLoader;
   private readonly onError: (error: unknown, row: number, col: number) => void;
+  private readonly schedule: ChunkScheduler;
   private readonly material: StandardMaterial;
 
   private readonly meshes = new Map<string, Mesh>();
@@ -53,6 +68,7 @@ export class ChunkManager {
     this.scene = options.scene;
     this.loadChunk = options.loadChunk;
     this.onError = options.onError ?? ((error: unknown) => console.error(error));
+    this.schedule = options.schedule ?? nextFrame;
     this.material = createChunkMaterial(options.scene);
   }
 
@@ -97,14 +113,25 @@ export class ChunkManager {
       }
     }
 
-    // Ставим в очередь новое (не загруженное, не в очереди, не в пути).
+    // Ставим в очередь новое (не загруженное, не в очереди, не в пути);
+    // сначала ближайшие к камере чанки (центр окна), потом края.
+    const missing: Array<{ name: string; row: number; col: number }> = [];
     for (const name of desired) {
       if (this.meshes.has(name) || this.queued.has(name) || this.inflight.has(name)) {
         continue;
       }
-      this.queued.add(name);
-      this.queue.push(name);
-      this.enqueuedAt.set(name, performance.now());
+      const [row, col] = parseMeshName(name);
+      missing.push({ name, row, col });
+    }
+    missing.sort(
+      (a, b) =>
+        Math.abs(a.row - center.row) + Math.abs(a.col - center.col) -
+        (Math.abs(b.row - center.row) + Math.abs(b.col - center.col)),
+    );
+    for (const m of missing) {
+      this.queued.add(m.name);
+      this.queue.push(m.name);
+      this.enqueuedAt.set(m.name, performance.now());
     }
 
     void this.processQueue();
@@ -130,6 +157,10 @@ export class ChunkManager {
     this.processing = true;
     try {
       while (this.queue.length > 0 && !this.disposed) {
+        // Один чанк на кадр: сборка ~8 мс; если строить три новых чанка
+        // подряд в микрозадачах, получаем 25–33 мс фриз на границе чанка.
+        await this.schedule();
+        if (this.disposed || this.queue.length === 0) break;
         const name = this.queue.shift()!;
         this.queued.delete(name);
         this.inflight.add(name);
@@ -141,9 +172,14 @@ export class ChunkManager {
           if (this.disposed || !this.desired.has(name)) {
             continue; // чанк уже не нужен — не тратим память
           }
-          const buildStart = performance.now();
-          const mesh = buildChunkMesh(chunk, row, col, this.scene, this.material);
-          const buildMs = performance.now() - buildStart;
+          const { mesh, buildMs } = await buildChunkMeshAsync(
+            chunk,
+            row,
+            col,
+            this.scene,
+            this.material,
+            this.schedule,
+          );
           this.meshes.set(name, mesh);
           const enqueued = this.enqueuedAt.get(name);
           this.lastLoadTimings = {
